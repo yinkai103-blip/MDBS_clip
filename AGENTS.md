@@ -10,6 +10,7 @@
 | `data/asr_fixes.csv` | ASR 同音錯字正則表 | 節目, 尋找（Regex）, 取代為, 處理方式(auto/confirm), 說明 |
 | `tools/check_subs.py` | SRT 掃描與自動修正 | `python3 tools/check_subs.py 字幕.srt --show 節目 [--fix 輸出.srt]` |
 | `docs/SOP_校對規則.md` | 校對流程與 LLM Prompt | — |
+| `tools/auto_subtitle.py` | 自動上字幕：Whisper 辨識影片→繁體 SRT，先餵節目專有名詞，再套 auto 錯字規則 | 一般人用根目錄的 `自動上字幕_Windows.bat`／`自動上字幕_Mac.command` |
 | `tools/subtitle_editor.html` | 字幕時間軸小幫手：載入影片＋SRT、調整出現時機、存成 SRT | 雙擊用瀏覽器開啟，不用安裝 |
 
 ## 任務：字幕專有名詞增加歸檔

@@ -19,7 +19,7 @@ button:hover{border-color:var(--ink)}
 button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk);font-weight:600}
 button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-kbd{font:12px Geist,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--mute)}
+kbd{font:12px Geist,monospace;border:1px solid currentColor;border-bottom-width:2px;border-radius:4px;padding:0 5px;opacity:.75}
 header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
 h1{font-size:20px;margin:0 auto 0 0;font-weight:600;line-height:1.1}
 #steps{display:flex;flex-wrap:wrap;gap:4px 18px;padding:8px 16px;font-size:14px;color:var(--mute);border-bottom:1px solid var(--line)}
@@ -35,6 +35,12 @@ video{width:100%;height:100%;object-fit:contain;display:none}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .big button{min-height:52px;font-size:17px}
 #shift{font-size:14px;color:var(--mute)}
+#target{border:2px solid var(--acc);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:var(--panel)}
+#tgtInfo{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tgtInfo b{color:var(--acc)}#tgtTime{color:var(--mute);font-variant-numeric:tabular-nums;margin-left:6px}
+#how{font-size:13px;color:var(--mute)}
+.flash{animation:fl .6s}@keyframes fl{0%{background:var(--acc);color:#fff}}
+@media(prefers-reduced-motion:reduce){.flash{animation:none}}
 #side{display:flex;flex-direction:column;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:10px}
 #side h2{font-size:15px;margin:0;padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center}
 #side h2 label{font-weight:400;font-size:14px;color:var(--mute);display:flex;gap:6px;align-items:center}
@@ -90,9 +96,15 @@ dialog textarea{width:100%;height:40vh;font:13px Geist,monospace}
   <div class="row big">
    <button id="play" class="pri">▶ 播放</button>
    <button id="back">倒退 2 秒</button>
-   <button id="setS">開始在這裡 <kbd>A</kbd></button>
-   <button id="setE">結束在這裡 <kbd>S</kbd></button>
-   <button id="chain" title="把這條的結束和下一條的開始都設在現在">接下一條 <kbd>D</kbd></button>
+  </div>
+  <div id="target">
+   <div id="tgtInfo">正在調：<b id="tgtNo"></b>「<span id="tgtTxt"></span>」<span id="tgtTime"></span></div>
+   <div class="row big">
+    <button id="setS"><span>從這裡開始</span> <kbd>A</kbd></button>
+    <button id="setE"><span>到這裡結束</span> <kbd>S</kbd></button>
+    <button id="chain"><span>結束，下一條接著開始</span> <kbd>D</kbd></button>
+   </div>
+   <div id="how">做法：先在右邊點要調的那一條（橘框），播放影片，聽到這句開頭按 A、說完按 S。要一路往下對，就每句說完按 D。</div>
   </div>
   <div class="row" id="shift">整片字幕
    <button data-sh="-1">提早 1 秒</button><button data-sh="-0.1">提早 0.1 秒</button><button data-sh="0.1">延後 0.1 秒</button><button data-sh="1">延後 1 秒</button>
@@ -109,7 +121,7 @@ dialog textarea{width:100%;height:40vh;font:13px Geist,monospace}
 <section id="tl">
  <div id="tlbar"><span>時間軸：拖中間移動，拖兩側邊緣改長短，點空白處跳到那裡</span><label>縮放 <input type="range" id="zoom" min="20" max="300" value="90"></label></div>
  <div id="track"><div id="inner"><canvas id="ruler"></canvas><div id="blocks"></div><div id="head"></div></div></div>
- <div id="help"><span><kbd>空白鍵</kbd> 播放／暫停</span><span><kbd>←</kbd><kbd>→</kbd> 倒退／前進 1 秒</span><span><kbd>↑</kbd><kbd>↓</kbd> 上／下一條</span><span><kbd>A</kbd> 開始 <kbd>S</kbd> 結束 <kbd>D</kbd> 接下一條</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原</span><span>每次修改都會自動暫存在這台電腦的瀏覽器</span></div>
+ <div id="help"><span><kbd>空白鍵</kbd> 播放／暫停</span><span><kbd>←</kbd><kbd>→</kbd> 倒退／前進 1 秒</span><span><kbd>↑</kbd><kbd>↓</kbd> 上／下一條</span><span><kbd>A</kbd> 開始 <kbd>S</kbd> 結束 <kbd>D</kbd> 接下一條</span><span>字幕文字裡按 <kbd>Enter</kbd> 從游標處切開，<kbd>Shift</kbd>+<kbd>Enter</kbd> 換行</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原</span><span>每次修改都會自動暫存在這台電腦的瀏覽器</span></div>
 </section>
 <div id="toast"></div>
 <div id="drop">放開就會載入</div>
@@ -205,7 +217,7 @@ function renderList() {
     <textarea aria-label="第${i + 1}條文字" rows="1">${esc(u.t)}</textarea>
     <div class="warn"></div></div>`).join('');
   subs.forEach((_, i) => rowWarn(i));
-  mark();
+  mark(true);
 }
 function rowEl(i) { return $('list').children[i]; }
 function rowWarn(i) { const r = rowEl(i); if (r) { const w = warns(i); r.querySelector('.warn').textContent = w.join('；'); r.querySelectorAll('input').forEach(x => x.classList.toggle('bad', w.length > 0)); } }
@@ -232,14 +244,28 @@ function pick(i, scroll = true) {
   if (scroll) rowEl(sel)?.scrollIntoView({ block: 'nearest' });
 }
 let lastOn = -1;
-function mark() {
+let mk = { on: -1, sel: -1 };
+function cls(i, c, v) { rowEl(i)?.classList.toggle(c, v); blocksEl.children[i]?.classList.toggle(c, v); }
+function mark(full) {
   const t = now(), on = subs.findIndex(u => t >= u.s && t < u.e);
-  [...$('list').children].forEach((r, i) => { r.classList.toggle('on', i === on); r.classList.toggle('sel', i === sel); });
-  [...blocksEl.children].forEach((b, i) => { b.classList.toggle('on', i === on); b.classList.toggle('sel', i === sel); });
+  if (full) { document.querySelectorAll('.it.on,.it.sel,.b.on,.b.sel').forEach(x => x.classList.remove('on', 'sel')); mk = { on: -1, sel: -1 }; }
+  if (on !== mk.on) { cls(mk.on, 'on', false); cls(on, 'on', true); }
+  if (sel !== mk.sel || full) { cls(mk.sel, 'sel', false); cls(sel, 'sel', true); }
+  mk = { on, sel }; target();
   $('cap').textContent = on >= 0 ? subs[on].t : '';
   if (on !== lastOn && on >= 0 && playing() && $('follow').checked) { rowEl(on)?.scrollIntoView({ block: 'center' }); }
   lastOn = on;
 }
+function target() {
+  const u = subs[sel], n = sel + 1, has = !!u;
+  $('tgtNo').textContent = has ? `第 ${n} 條` : '沒有字幕';
+  $('tgtTxt').textContent = has ? u.t.replace(/\n/g, ' ') : '';
+  $('tgtTime').textContent = has ? `${fmt(u.s)} → ${fmt(u.e)}` : '';
+  $('setS').firstChild.textContent = `第 ${n} 條從這裡開始`;
+  $('setE').firstChild.textContent = `第 ${n} 條到這裡結束`;
+  $('chain').firstChild.textContent = subs[sel + 1] ? `第 ${n} 條結束，第 ${n + 1} 條接著開始` : `第 ${n} 條到這裡結束`;
+}
+function flash(i) { for (const el of [rowEl(i), blocksEl.children[i]]) if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } }
 
 /* ---------- 時間軸 ---------- */
 function renderTl() {
@@ -248,7 +274,7 @@ function renderTl() {
 }
 function renderBlocks() {
   blocksEl.innerHTML = subs.map((u, i) => `<div class="b" data-i="${i}" style="left:${u.s * pps}px;width:${Math.max(4, (u.e - u.s) * pps)}px" title="${esc(u.t)}">${esc(u.t)}</div>`).join('');
-  mark();
+  mark(true);
 }
 function placeBlock(i) { const b = blocksEl.children[i], u = subs[i]; if (b) { b.style.left = u.s * pps + 'px'; b.style.width = Math.max(4, (u.e - u.s) * pps) + 'px'; } }
 function drawRuler() {
@@ -300,13 +326,13 @@ function resort(i) {
 }
 function all() { renderList(); renderTl(); store(); btns(); tick(true); }
 function need() { if (!subs.length) { toast('還沒有字幕'); return false; } return true; }
-function setS() { if (!need()) return; push(); const u = subs[sel]; u.s = now(); if (u.e <= u.s) u.e = u.s + 2; resort(sel); toast(`第 ${sel + 1} 條開始設為 ${fmt(u.s)}`); }
-function setE() { if (!need()) return; push(); const u = subs[sel]; u.e = Math.max(now(), u.s + 0.1); resort(sel); toast(`第 ${sel + 1} 條結束設為 ${fmt(u.e)}`); }
+function setS() { if (!need()) return; push(); const u = subs[sel]; u.s = now(); if (u.e <= u.s) u.e = u.s + 2; resort(sel); flash(sel); toast(`第 ${sel + 1} 條開始設為 ${fmt(u.s)}`); }
+function setE() { if (!need()) return; push(); const u = subs[sel]; u.e = Math.max(now(), u.s + 0.1); resort(sel); flash(sel); toast(`第 ${sel + 1} 條結束設為 ${fmt(u.e)}`); }
 function chain() {
   if (!need()) return; push(); const t = now(), u = subs[sel];
   u.e = Math.max(t, u.s + 0.1);
   const nx = subs[sel + 1]; if (nx) { nx.s = u.e; if (nx.e <= nx.s) nx.e = nx.s + 2; }
-  sel = Math.min(sel + 1, subs.length - 1); store(); renderList(); renderBlocks(); pick(sel);
+  sel = Math.min(sel + 1, subs.length - 1); store(); renderList(); renderBlocks(); pick(sel); flash(sel);
   toast(nx ? `接到第 ${sel + 1} 條` : '已經是最後一條');
 }
 function shift(d) {
@@ -332,6 +358,18 @@ $('split').onclick = () => {
   subs.splice(sel + 1, 0, { s: t, e: u.e, t: u.t.slice(half) || '新字幕' }); u.e = t; u.t = u.t.slice(0, half);
   all(); toast('已切成兩條，文字請自己再調');
 };
+function splitAtCursor(ta) {
+  const i = +ta.closest('.it').dataset.i, u = subs[i], v = ta.value, c = ta.selectionStart;
+  const a = v.slice(0, c).trim(), b = v.slice(c).trim();
+  if (!a || !b) { toast('把游標放在字幕文字中間再按 Enter'); return; }
+  push(); u.t = a;
+  const len = x => x.replace(/\s/g, '').length;
+  const mid = u.s + (u.e - u.s) * len(a) / (len(a) + len(b));
+  subs.splice(i + 1, 0, { s: mid, e: u.e, t: b }); u.e = mid; sel = i + 1;
+  all(); pick(sel); flash(i); flash(i + 1);
+  const nt = rowEl(sel)?.querySelector('textarea'); if (nt) { nt.focus(); nt.setSelectionRange(0, 0); }
+  toast(`已切成第 ${i + 1}、${i + 2} 條，時間照字數分配`);
+}
 $('merge').onclick = () => {
   const u = subs[sel], nx = subs[sel + 1]; if (!nx) { toast('後面沒有字幕可以合併'); return; }
   push(); u.e = nx.e; u.t = u.t + nx.t; subs.splice(sel + 1, 1); all();
@@ -376,7 +414,9 @@ $('dlgCopy').onclick = () => { $('dlgTxt').select(); copy($('dlgTxt').value); };
 $('dlgClose').onclick = () => $('dlg').close();
 
 /* ---------- 快捷鍵 ---------- */
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && e.detail) b.blur(); });
 addEventListener('keydown', e => {
+  if (e.target.matches('textarea') && e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); splitAtCursor(e.target); return; }
   const typing = e.target.matches('input,textarea');
   if (typing) { if (e.key === 'Escape' || e.key === 'Enter' && e.target.matches('input')) e.target.blur(); return; }
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
