@@ -5,11 +5,12 @@
 
 | 檔案 | 內容 | 欄位 |
 | --- | --- | --- |
-| `programs.csv` | 節目 × 老師 × 編修重點 | 節目, 代表老師／來賓, 語境特徵, 字幕編修重點 |
-| `glossary.csv` | 中英專有名詞對照 | 類別, 適用節目, 繁體中文慣用語, 英文／縮寫, 字幕呈現與校對提醒 |
-| `asr_fixes.csv` | ASR 同音錯字正則表 | 節目, 尋找（Regex）, 取代為, 處理方式(auto/confirm), 說明 |
-| `check_subs.py` | SRT 掃描與自動修正 | `python3 check_subs.py 字幕.srt --show 節目 [--fix 輸出.srt]` |
-| `SOP_校對規則.md` | 校對流程與 LLM Prompt | — |
+| `data/programs.csv` | 節目 × 老師 × 編修重點 | 節目, 代表老師／來賓, 語境特徵, 字幕編修重點 |
+| `data/glossary.csv` | 中英專有名詞對照 | 類別, 適用節目, 繁體中文慣用語, 英文／縮寫, 字幕呈現與校對提醒 |
+| `data/asr_fixes.csv` | ASR 同音錯字正則表 | 節目, 尋找（Regex）, 取代為, 處理方式(auto/confirm), 說明 |
+| `tools/check_subs.py` | SRT 掃描與自動修正 | `python3 tools/check_subs.py 字幕.srt --show 節目 [--fix 輸出.srt]` |
+| `docs/SOP_校對規則.md` | 校對流程與 LLM Prompt | — |
+| `tools/subtitle_editor.html` | 字幕時間軸小幫手：載入影片＋SRT、調整出現時機、存成 SRT | 雙擊用瀏覽器開啟，不用安裝 |
 
 ## 任務：字幕專有名詞增加歸檔
 1. 新增專有名詞時，寫進 `glossary.csv`，填「適用節目」（全頻道寫「共通」，否則寫節目全名，與 `programs.csv` 一致）。
@@ -27,7 +28,7 @@
 
 ## 改完要驗證
 ```bash
-python3 -c "import csv,re;[re.compile(r['尋找（Regex）']) for r in csv.DictReader(open('asr_fixes.csv',encoding='utf-8-sig'))];print('regex ok')"
-python3 check_subs.py <測試.srt> --show 明燈奇案
+python3 -c "import csv,re;[re.compile(r['尋找（Regex）']) for r in csv.DictReader(open('data/asr_fixes.csv',encoding='utf-8-sig'))];print('regex ok')"
+python3 tools/check_subs.py <測試.srt> --show 明燈奇案
 ```
 確認每條新正則不會誤傷正常句子（寫一兩句含正確用語的測試字幕跑過）。

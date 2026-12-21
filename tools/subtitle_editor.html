@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>字幕時間軸小幫手</title>
+<meta name="claude:search" content="一個在瀏覽器裡調整字幕出現時機的小工具。載入影片和 SRT 字幕檔後，邊看影片邊把每條字幕對到正確的時間，可以在時間軸上拖動字幕塊，也能整片一起提早或延後，最後存成 SRT。類似簡易版的字幕時間軸編輯器。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#fff,#1e2023);--ink:light-dark(#0b0b0c,#eceef0);--mute:light-dark(#5d6168,#9aa0a8);--line:light-dark(#cfd2d6,#33363b);--acc:#ff4f00;--accInk:#fff;--blk:light-dark(#2b2e33,#4a4f57);--blkOn:#ff4f00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--ink)}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+kbd{font:12px Geist,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;color:var(--mute)}
+header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0 auto 0 0;font-weight:600;line-height:1.1}
+#steps{display:flex;flex-wrap:wrap;gap:4px 18px;padding:8px 16px;font-size:14px;color:var(--mute);border-bottom:1px solid var(--line)}
+#steps b{color:var(--acc)}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;padding:16px;min-height:0}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#list{max-height:50vh}}
+#stage{display:flex;flex-direction:column;gap:10px;min-height:0}
+#screen{position:relative;background:#000;border-radius:10px;aspect-ratio:16/9;overflow:hidden;display:grid;place-items:center}
+video{width:100%;height:100%;object-fit:contain;display:none}
+#noVid{color:#9aa0a8;text-align:center;padding:16px;font-size:15px}
+#cap{position:absolute;left:5%;right:5%;bottom:7%;text-align:center;color:#fff;font-size:clamp(16px,3.2vw,28px);font-weight:500;text-shadow:0 0 4px #000,0 2px 6px #000;white-space:pre-line;pointer-events:none}
+#clock{font:600 28px Geist,monospace;font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.big button{min-height:52px;font-size:17px}
+#shift{font-size:14px;color:var(--mute)}
+#side{display:flex;flex-direction:column;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+#side h2{font-size:15px;margin:0;padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center}
+#side h2 label{font-weight:400;font-size:14px;color:var(--mute);display:flex;gap:6px;align-items:center}
+#list{overflow-y:auto;flex:1}
+.it{display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:4px 8px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.it.on{background:light-dark(#fff1ea,#2c1d15);box-shadow:inset 4px 0 0 var(--acc)}
+.it.sel{outline:2px solid var(--acc);outline-offset:-2px}
+.n{color:var(--mute);font-size:13px;padding-top:9px;font-variant-numeric:tabular-nums}
+.tm{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
+.tm input{width:8.2em;font:15px Geist,monospace;font-variant-numeric:tabular-nums;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.tm input.bad{border-color:#d92d20}
+.it textarea{grid-column:2;width:100%;font-size:16px;border:1px solid transparent;background:transparent;border-radius:6px;padding:4px 6px;resize:none;field-sizing:content;min-height:2em}
+.it textarea:hover,.it textarea:focus{border-color:var(--line);background:var(--bg)}
+.warn{grid-column:2;font-size:13px;color:#d92d20}
+#tl{border-top:1px solid var(--line);background:var(--panel);padding:8px 16px 12px}
+#tlbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:14px;color:var(--mute);margin-bottom:6px}
+#tlbar input[type=range]{width:140px;accent-color:var(--acc)}
+#track{position:relative;overflow-x:auto;overflow-y:hidden;height:118px;border:1px solid var(--line);border-radius:8px;background:var(--bg);touch-action:pan-x}
+#inner{position:relative;height:100%}
+#ruler{position:absolute;left:0;top:0;height:24px;pointer-events:none}
+.b{position:absolute;top:34px;height:62px;background:var(--blk);color:#fff;border-radius:6px;font-size:13px;line-height:1.3;padding:5px 10px;overflow:hidden;cursor:grab;user-select:none;touch-action:none;white-space:nowrap;text-overflow:ellipsis}
+.b.on{background:var(--blkOn)}
+.b.sel{box-shadow:0 0 0 2px var(--ink)}
+.b::before,.b::after{content:"";position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;background:#ffffff40}
+.b::before{left:0;border-radius:6px 0 0 6px}.b::after{right:0;border-radius:0 6px 6px 0}
+#head{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);pointer-events:none;z-index:2}
+#head::before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top-color:var(--acc)}
+#help{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
+#toast.show{opacity:1}
+#drop{position:fixed;inset:0;background:#ff4f00cc;color:#fff;font-size:28px;font-weight:600;display:none;place-items:center;z-index:8}
+#drop.show{display:grid}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);max-width:min(560px,92vw)}
+dialog textarea{width:100%;height:40vh;font:13px Geist,monospace}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+ <h1>字幕時間軸小幫手</h1>
+ <input type="file" id="file" accept="video/*,audio/*,.srt" multiple hidden>
+ <button id="open" class="pri">開啟影片／字幕</button>
+ <button id="undo" title="Ctrl+Z">復原</button>
+ <button id="redo" title="Ctrl+Y">重做</button>
+ <button id="save" class="pri">存成 SRT</button>
+ <button id="copy">複製 SRT</button>
+</header>
+<div id="steps"><span><b>1</b> 開啟影片和 SRT（可以直接拖進來）</span><span><b>2</b> 播放，聽到這句開始時按 <kbd>A</kbd>、結束時按 <kbd>S</kbd></span><span><b>3</b> 或在下方時間軸拖動字幕塊</span><span><b>4</b> 存成 SRT</span></div>
+<main>
+ <section id="stage">
+  <div id="screen"><video id="vid" playsinline></video><div id="noVid">還沒有影片。<br>按「開啟影片／字幕」，或把影片和 SRT 一起拖進來。<span id="sampleNote"><br>右邊是範例字幕，可以先練習操作。</span></div><div id="cap"></div></div>
+  <div class="row"><span id="clock">00:00.000</span><span id="dur" style="color:var(--mute)"></span></div>
+  <div class="row big">
+   <button id="play" class="pri">▶ 播放</button>
+   <button id="back">倒退 2 秒</button>
+   <button id="setS">開始在這裡 <kbd>A</kbd></button>
+   <button id="setE">結束在這裡 <kbd>S</kbd></button>
+   <button id="chain" title="把這條的結束和下一條的開始都設在現在">接下一條 <kbd>D</kbd></button>
+  </div>
+  <div class="row" id="shift">整片字幕
+   <button data-sh="-1">提早 1 秒</button><button data-sh="-0.1">提早 0.1 秒</button><button data-sh="0.1">延後 0.1 秒</button><button data-sh="1">延後 1 秒</button>
+  </div>
+  <div class="row" style="font-size:14px;color:var(--mute)">選中這條
+   <button id="add">在後面加一條</button><button id="split">從現在切成兩條</button><button id="merge">跟下一條合併</button><button id="del">刪除</button>
+  </div>
+ </section>
+ <section id="side">
+  <h2><span id="cnt">字幕</span><label><input type="checkbox" id="follow" checked> 播放時跟著捲動</label></h2>
+  <div id="list"></div>
+ </section>
+</main>
+<section id="tl">
+ <div id="tlbar"><span>時間軸：拖中間移動，拖兩側邊緣改長短，點空白處跳到那裡</span><label>縮放 <input type="range" id="zoom" min="20" max="300" value="90"></label></div>
+ <div id="track"><div id="inner"><canvas id="ruler"></canvas><div id="blocks"></div><div id="head"></div></div></div>
+ <div id="help"><span><kbd>空白鍵</kbd> 播放／暫停</span><span><kbd>←</kbd><kbd>→</kbd> 倒退／前進 1 秒</span><span><kbd>↑</kbd><kbd>↓</kbd> 上／下一條</span><span><kbd>A</kbd> 開始 <kbd>S</kbd> 結束 <kbd>D</kbd> 接下一條</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原</span><span>每次修改都會自動暫存在這台電腦的瀏覽器</span></div>
+</section>
+<div id="toast"></div>
+<div id="drop">放開就會載入</div>
+<dialog id="dlg"><p>無法直接下載，請按「複製」，貼到記事本後存成 .srt 檔。</p><textarea id="dlgTxt" readonly></textarea><div class="row" style="margin-top:8px"><button id="dlgCopy" class="pri">複製</button><button id="dlgClose">關閉</button></div></dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'csub-timeline-v1';
+const SAMPLE = [
+ [1.0, 3.2, '歡迎收看明燈奇案'],
+ [3.4, 6.1, '今天來聊量化交易的回測'],
+ [6.3, 9.0, '先講停損要怎麼設'],
+ [9.2, 12.4, '再談移動停利'],
+ [12.6, 15.8, '最後看券商API怎麼串接'],
+];
+let subs = [], name = '範例字幕', sel = 0, pps = 90, hist = [], fut = [], peaks = null;
+let clockT = 0, clockOn = false, clockLast = 0;   // 沒有影片時用的時鐘
+const vid = $('vid'), track = $('track'), inner = $('inner'), blocksEl = $('blocks');
+let hasVid = false;
+
+/* ---------- 時間格式 ---------- */
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+function fmt(t) {
+  t = Math.max(0, t); const ms = Math.round(t * 1000);
+  const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
+  return (h ? h + ':' : '') + pad(m) + ':' + pad(s) + '.' + pad(ms % 1000, 3);
+}
+function parse(str) {
+  const p = String(str).trim().replace(',', '.').split(':').map(Number);
+  if (!p.length || p.some(isNaN)) return null;
+  return p.reduce((a, v) => a * 60 + v, 0);
+}
+const srtTime = t => { const ms = Math.round(Math.max(0, t) * 1000);
+  return pad(Math.floor(ms / 3600000)) + ':' + pad(Math.floor(ms / 60000) % 60) + ':' + pad(Math.floor(ms / 1000) % 60) + ',' + pad(ms % 1000, 3); };
+const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- SRT 讀寫 ---------- */
+function readSrt(txt) {
+  const out = [];
+  for (const blk of txt.replace(/\r/g, '').split(/\n\s*\n/)) {
+    const ln = blk.split('\n'), i = ln.findIndex(l => l.includes('-->'));
+    if (i < 0) continue;
+    const [a, b] = ln[i].split('-->').map(x => parse(x.trim().split(/\s/)[0]));
+    if (a == null || b == null) continue;
+    out.push({ s: a, e: b, t: ln.slice(i + 1).join('\n').trim() });
+  }
+  return out.sort((x, y) => x.s - y.s);
+}
+const writeSrt = () => subs.map((u, i) => `${i + 1}\n${srtTime(u.s)} --> ${srtTime(u.e)}\n${u.t}\n`).join('\n');
+
+/* ---------- 播放（有影片用影片，沒有用內建時鐘） ---------- */
+const dur = () => hasVid && isFinite(vid.duration) ? vid.duration : Math.max(60, (subs.at(-1)?.e || 0) + 10);
+const now = () => hasVid ? vid.currentTime : clockT;
+function seek(t) { t = Math.min(Math.max(0, t), dur()); if (hasVid) vid.currentTime = t; else clockT = t; tick(true); }
+const playing = () => hasVid ? !vid.paused : clockOn;
+function toggle() {
+  if (hasVid) { vid.paused ? vid.play().catch(() => {}) : vid.pause(); }
+  else { clockOn = !clockOn; clockLast = performance.now(); }
+  $('play').textContent = playing() ? '❚❚ 暫停' : '▶ 播放';
+}
+vid.addEventListener('play', () => $('play').textContent = '❚❚ 暫停');
+vid.addEventListener('pause', () => $('play').textContent = '▶ 播放');
+vid.addEventListener('loadedmetadata', () => { renderTl(); tick(true); });
+
+/* ---------- 復原／暫存 ---------- */
+const snap = () => JSON.stringify(subs);
+function push() { hist.push(snap()); if (hist.length > 200) hist.shift(); fut = []; btns(); }
+function undo() { if (!hist.length) return; fut.push(snap()); subs = JSON.parse(hist.pop()); fix(); all(); toast('已復原'); }
+function redo() { if (!fut.length) return; hist.push(snap()); subs = JSON.parse(fut.pop()); fix(); all(); toast('已重做'); }
+function btns() { $('undo').disabled = !hist.length; $('redo').disabled = !fut.length; }
+function store() {
+  try { localStorage.setItem(KEY, JSON.stringify({ subs, name })); } catch (e) {}
+  window.claude?.hot?.snapshot?.(() => ({ subs, name, sel }));
+}
+const fix = () => { if (sel >= subs.length) sel = subs.length - 1; if (sel < 0) sel = 0; };
+
+/* ---------- 檢查（只看時間） ---------- */
+function warns(i) {
+  const u = subs[i], w = [];
+  if (u.e <= u.s) w.push('結束時間早於開始');
+  else if (u.e - u.s < 0.8) w.push('顯示不到 0.8 秒，觀眾來不及看');
+  if (subs[i + 1] && u.e > subs[i + 1].s + 0.001) w.push('和下一條重疊');
+  return w;
+}
+
+/* ---------- 字幕清單 ---------- */
+function renderList() {
+  $('cnt').textContent = `${name}　共 ${subs.length} 條`;
+  $('list').innerHTML = subs.map((u, i) => `<div class="it" data-i="${i}">
+    <span class="n">${i + 1}</span>
+    <div class="tm">開始 <input aria-label="第${i + 1}條開始" data-k="s" value="${fmt(u.s)}"> 結束 <input aria-label="第${i + 1}條結束" data-k="e" value="${fmt(u.e)}"></div>
+    <textarea aria-label="第${i + 1}條文字" rows="1">${esc(u.t)}</textarea>
+    <div class="warn"></div></div>`).join('');
+  subs.forEach((_, i) => rowWarn(i));
+  mark();
+}
+function rowEl(i) { return $('list').children[i]; }
+function rowWarn(i) { const r = rowEl(i); if (r) { const w = warns(i); r.querySelector('.warn').textContent = w.join('；'); r.querySelectorAll('input').forEach(x => x.classList.toggle('bad', w.length > 0)); } }
+function rowTimes(i) { const r = rowEl(i); if (!r) return; const [a, b] = r.querySelectorAll('input'); if (document.activeElement !== a) a.value = fmt(subs[i].s); if (document.activeElement !== b) b.value = fmt(subs[i].e); rowWarn(i); if (i) rowWarn(i - 1); }
+
+$('list').addEventListener('click', e => {
+  const r = e.target.closest('.it'); if (!r) return;
+  const i = +r.dataset.i; pick(i);
+  if (!e.target.matches('input,textarea')) seek(subs[i].s);
+});
+$('list').addEventListener('focusin', e => { const r = e.target.closest('.it'); if (r) pick(+r.dataset.i, false); });
+$('list').addEventListener('change', e => {
+  const r = e.target.closest('.it'); if (!r) return; const i = +r.dataset.i;
+  if (e.target.matches('input')) {
+    const v = parse(e.target.value);
+    if (v == null) { toast('時間格式像 01:23.450'); rowTimes(i); return; }
+    push(); subs[i][e.target.dataset.k] = v; resort(i);
+  } else { push(); subs[i].t = e.target.value; store(); renderBlocks(); }
+});
+
+/* ---------- 選取與目前播放 ---------- */
+function pick(i, scroll = true) {
+  sel = Math.max(0, Math.min(i, subs.length - 1)); mark();
+  if (scroll) rowEl(sel)?.scrollIntoView({ block: 'nearest' });
+}
+let lastOn = -1;
+function mark() {
+  const t = now(), on = subs.findIndex(u => t >= u.s && t < u.e);
+  [...$('list').children].forEach((r, i) => { r.classList.toggle('on', i === on); r.classList.toggle('sel', i === sel); });
+  [...blocksEl.children].forEach((b, i) => { b.classList.toggle('on', i === on); b.classList.toggle('sel', i === sel); });
+  $('cap').textContent = on >= 0 ? subs[on].t : '';
+  if (on !== lastOn && on >= 0 && playing() && $('follow').checked) { rowEl(on)?.scrollIntoView({ block: 'center' }); }
+  lastOn = on;
+}
+
+/* ---------- 時間軸 ---------- */
+function renderTl() {
+  inner.style.width = Math.ceil(dur() * pps) + 'px';
+  renderBlocks(); drawRuler();
+}
+function renderBlocks() {
+  blocksEl.innerHTML = subs.map((u, i) => `<div class="b" data-i="${i}" style="left:${u.s * pps}px;width:${Math.max(4, (u.e - u.s) * pps)}px" title="${esc(u.t)}">${esc(u.t)}</div>`).join('');
+  mark();
+}
+function placeBlock(i) { const b = blocksEl.children[i], u = subs[i]; if (b) { b.style.left = u.s * pps + 'px'; b.style.width = Math.max(4, (u.e - u.s) * pps) + 'px'; } }
+function drawRuler() {
+  const c = $('ruler'), w = track.clientWidth, x0 = track.scrollLeft, dpr = devicePixelRatio || 1;
+  c.style.left = x0 + 'px'; c.style.width = w + 'px'; c.width = w * dpr; c.height = 24 * dpr;
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  const col = getComputedStyle(document.body).color;
+  g.fillStyle = col; g.strokeStyle = col; g.globalAlpha = .6; g.font = '11px Geist, sans-serif';
+  const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find(s => s * pps >= 70) || 600;
+  for (let t = Math.floor(x0 / pps / step) * step; t * pps < x0 + w; t += step) {
+    const x = t * pps - x0; g.fillRect(x, 14, 1, 10);
+    for (let k = 1; k < 5; k++) g.fillRect(x + k * step * pps / 5, 19, 1, 5);
+    g.fillText(fmt(t).replace(/\.\d+$/, '') , x + 3, 11);
+  }
+}
+track.addEventListener('scroll', drawRuler);
+new ResizeObserver(drawRuler).observe(track);
+$('zoom').addEventListener('input', e => { const c = now(); pps = +e.target.value; renderTl(); track.scrollLeft = c * pps - track.clientWidth / 2; tick(true); });
+
+let drag = null;
+blocksEl.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.b'); if (!b) return;
+  const i = +b.dataset.i, r = b.getBoundingClientRect(), x = e.clientX - r.left;
+  const edge = Math.min(10, r.width / 3);
+  drag = { i, mode: x < edge ? 's' : x > r.width - edge ? 'e' : 'm', x: e.clientX, s: subs[i].s, e: subs[i].e, before: snap(), moved: false };
+  b.setPointerCapture(e.pointerId); pick(i); e.preventDefault();
+});
+blocksEl.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const d = (e.clientX - drag.x) / pps, u = subs[drag.i];
+  if (Math.abs(e.clientX - drag.x) > 2) drag.moved = true;
+  if (drag.mode === 'm') { const len = drag.e - drag.s; u.s = Math.max(0, drag.s + d); u.e = u.s + len; }
+  else if (drag.mode === 's') u.s = Math.min(Math.max(0, drag.s + d), u.e - 0.1);
+  else u.e = Math.max(drag.e + d, u.s + 0.1);
+  placeBlock(drag.i); rowTimes(drag.i); $('cap').textContent = u.t;
+});
+blocksEl.addEventListener('pointerup', () => {
+  if (!drag) return;
+  if (drag.moved) { hist.push(drag.before); fut = []; btns(); resort(drag.i); }
+  else seek(subs[drag.i].s);
+  drag = null;
+});
+inner.addEventListener('click', e => { if (!e.target.closest('.b')) seek((e.clientX - inner.getBoundingClientRect().left) / pps); });
+
+/* ---------- 編輯動作 ---------- */
+function resort(i) {
+  const u = subs[i]; subs.sort((a, b) => a.s - b.s); sel = subs.indexOf(u);
+  store(); renderList(); renderBlocks(); pick(sel);
+}
+function all() { renderList(); renderTl(); store(); btns(); tick(true); }
+function need() { if (!subs.length) { toast('還沒有字幕'); return false; } return true; }
+function setS() { if (!need()) return; push(); const u = subs[sel]; u.s = now(); if (u.e <= u.s) u.e = u.s + 2; resort(sel); toast(`第 ${sel + 1} 條開始設為 ${fmt(u.s)}`); }
+function setE() { if (!need()) return; push(); const u = subs[sel]; u.e = Math.max(now(), u.s + 0.1); resort(sel); toast(`第 ${sel + 1} 條結束設為 ${fmt(u.e)}`); }
+function chain() {
+  if (!need()) return; push(); const t = now(), u = subs[sel];
+  u.e = Math.max(t, u.s + 0.1);
+  const nx = subs[sel + 1]; if (nx) { nx.s = u.e; if (nx.e <= nx.s) nx.e = nx.s + 2; }
+  sel = Math.min(sel + 1, subs.length - 1); store(); renderList(); renderBlocks(); pick(sel);
+  toast(nx ? `接到第 ${sel + 1} 條` : '已經是最後一條');
+}
+function shift(d) {
+  if (!need()) return; push();
+  const min = Math.min(...subs.map(u => u.s)); if (min + d < 0) d = -min;
+  subs.forEach(u => { u.s += d; u.e += d; }); all();
+  toast(`整片字幕${d < 0 ? '提早' : '延後'} ${Math.abs(d).toFixed(1)} 秒`);
+}
+$('setS').onclick = setS; $('setE').onclick = setE; $('chain').onclick = chain;
+$('play').onclick = toggle; $('back').onclick = () => seek(now() - 2);
+document.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => shift(+b.dataset.sh));
+$('undo').onclick = undo; $('redo').onclick = redo;
+$('add').onclick = () => {
+  push(); const p = subs[sel], s = p ? p.e + 0.1 : now();
+  subs.splice(p ? sel + 1 : 0, 0, { s, e: s + 2, t: '新字幕' }); sel = p ? sel + 1 : 0;
+  resort(sel); rowEl(sel)?.querySelector('textarea').focus();
+};
+$('del').onclick = () => { if (!need()) return; push(); subs.splice(sel, 1); fix(); all(); toast('已刪除，按復原可以救回'); };
+$('split').onclick = () => {
+  if (!need()) return; const u = subs[sel], t = now();
+  if (t <= u.s + 0.1 || t >= u.e - 0.1) { toast('先把播放位置移到這條字幕的中間'); return; }
+  push(); const half = Math.ceil(u.t.length / 2);
+  subs.splice(sel + 1, 0, { s: t, e: u.e, t: u.t.slice(half) || '新字幕' }); u.e = t; u.t = u.t.slice(0, half);
+  all(); toast('已切成兩條，文字請自己再調');
+};
+$('merge').onclick = () => {
+  const u = subs[sel], nx = subs[sel + 1]; if (!nx) { toast('後面沒有字幕可以合併'); return; }
+  push(); u.e = nx.e; u.t = u.t + nx.t; subs.splice(sel + 1, 1); all();
+};
+
+/* ---------- 開檔 ---------- */
+$('open').onclick = () => $('file').click();
+$('file').onchange = e => { load([...e.target.files]); e.target.value = ''; };
+async function load(files) {
+  for (const f of files) {
+    if (/\.srt$/i.test(f.name)) {
+      const s = readSrt(await f.text());
+      if (!s.length) { toast(`${f.name} 讀不到字幕`); continue; }
+      if (subs.length) push();
+      subs = s; name = f.name.replace(/\.srt$/i, ''); sel = 0; $('sampleNote').hidden = true; all(); toast(`載入 ${s.length} 條字幕`);
+    } else if (/^(video|audio)\//.test(f.type) || /\.(mp4|mov|m4v|webm|mkv|mp3|wav|m4a)$/i.test(f.name)) {
+      if (vid.src) URL.revokeObjectURL(vid.src);
+      vid.src = URL.createObjectURL(f); vid.style.display = 'block'; $('noVid').style.display = 'none';
+      hasVid = true; clockOn = false; $('dur').textContent = '　' + f.name; toast('影片已載入');
+    } else toast(`不認得 ${f.name}，請用影片檔或 .srt`);
+  }
+}
+let dc = 0;
+addEventListener('dragenter', e => { e.preventDefault(); dc++; $('drop').classList.add('show'); });
+addEventListener('dragleave', () => { if (--dc <= 0) { dc = 0; $('drop').classList.remove('show'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dc = 0; $('drop').classList.remove('show'); load([...e.dataTransfer.files]); });
+vid.addEventListener('error', () => toast('這個影片格式瀏覽器播不了，建議先轉成 MP4'));
+
+/* ---------- 存檔 ---------- */
+let dl = null;
+window.claude?.use?.('downloads').then(d => dl = d).catch(() => {});
+$('save').onclick = async () => {
+  if (!need()) return; const txt = writeSrt(), fn = name + '_時間軸.srt';
+  if (dl) { try { await dl.save({ filename: fn, data: new Blob([txt], { type: 'application/x-subrip' }) }); toast('已存檔'); return; } catch (e) {} }
+  if (!window.claude) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + txt], { type: 'text/plain' })); a.download = fn; a.click(); toast('已存檔：' + fn); return; }
+  $('dlgTxt').value = txt; $('dlg').showModal();
+};
+async function copy(txt) { try { await navigator.clipboard.writeText(txt); toast('已複製，貼到記事本存成 .srt 就好'); } catch (e) { $('dlgTxt').value = txt; $('dlg').showModal(); } }
+$('copy').onclick = () => need() && copy(writeSrt());
+$('dlgCopy').onclick = () => { $('dlgTxt').select(); copy($('dlgTxt').value); };
+$('dlgClose').onclick = () => $('dlg').close();
+
+/* ---------- 快捷鍵 ---------- */
+addEventListener('keydown', e => {
+  const typing = e.target.matches('input,textarea');
+  if (typing) { if (e.key === 'Escape' || e.key === 'Enter' && e.target.matches('input')) e.target.blur(); return; }
+  const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+  if (mod || e.altKey) return;
+  const act = { ' ': toggle, a: setS, s: setE, d: chain, arrowleft: () => seek(now() - 1), arrowright: () => seek(now() + 1),
+    arrowup: () => { pick(sel - 1); seek(subs[sel].s); }, arrowdown: () => { pick(sel + 1); seek(subs[sel].s); } }[k];
+  if (act && (subs.length || k === ' ' || k.startsWith('arrowl') || k.startsWith('arrowr'))) { e.preventDefault(); act(); }
+});
+
+/* ---------- 每一格畫面 ---------- */
+let lastX = -1;
+function tick(force) {
+  const t = now();
+  $('clock').textContent = fmt(t);
+  const x = t * pps; $('head').style.left = x + 'px';
+  if (playing() && (x > track.scrollLeft + track.clientWidth - 40 || x < track.scrollLeft)) track.scrollLeft = x - 60;
+  if (force || x !== lastX) mark(); lastX = x;
+}
+function loop(ts) {
+  if (clockOn && !hasVid) { clockT += (ts - clockLast) / 1000; clockLast = ts; if (clockT >= dur()) { clockT = dur(); toggle(); } }
+  if (playing()) tick(); requestAnimationFrame(loop);
+}
+let tt;
+function toast(m) { const el = $('toast'); el.textContent = m; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 2200); }
+
+/* ---------- 開始 ---------- */
+function start(d) {
+  let saved = d && d.subs ? d : null;
+  if (!saved) try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (saved?.subs?.length) { subs = saved.subs; name = saved.name || '字幕'; $('sampleNote').hidden = true; sel = saved.sel || 0; setTimeout(() => toast('已接續上次的工作；要換字幕，開新的 SRT 就好'), 400); }
+  else subs = SAMPLE.map(([s, e, t]) => ({ s, e, t }));
+  fix(); all(); requestAnimationFrame(loop);
+}
+const hot = window.claude?.hot;
+hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>

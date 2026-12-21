@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """財商名人堂字幕檢查。
-用法: python3 check_subs.py 字幕.srt --show 明燈奇案 [--fix 輸出.srt]
+用法: python3 tools/check_subs.py 字幕.srt --show 明燈奇案 [--fix 輸出.srt]
 --show 可用：明燈奇案、教主有約、股海戰神、女人邦 幫女人（共通規則一律套用）
 --fix 只套用 auto 規則；confirm 規則與排版問題只回報。
 只處理文字行，跳過序號行與時間碼行。"""
@@ -17,7 +17,7 @@ def opt(name): return args[args.index(name)+1] if name in args else None
 src, show, out = pathlib.Path(args[0]), opt("--show"), opt("--fix")
 
 here = pathlib.Path(__file__).parent
-rules = [r for r in csv.DictReader(open(here/"asr_fixes.csv", encoding="utf-8-sig"))
+rules = [r for r in csv.DictReader(open(here.parent/"data"/"asr_fixes.csv", encoding="utf-8-sig"))
          if r["節目"] == "共通" or r["節目"] == show]
 for r in rules: r["re"] = re.compile(r["尋找（Regex）"])
 
