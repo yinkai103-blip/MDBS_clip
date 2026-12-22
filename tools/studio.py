@@ -80,6 +80,42 @@ def do_transcribe(vid, show, model, lang):
     return fn
 
 
+def pcm(path, rate=4000, secs=600):
+    """把影片前 secs 秒的聲音轉成單聲道數列（給雙機對齊用）。"""
+    import numpy as np
+    r = subprocess.run([ffmpeg(), "-hide_banner", "-v", "error", "-i", str(path), "-t", str(secs), "-vn",
+                        "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"], capture_output=True)
+    if r.returncode != 0 or not r.stdout:
+        raise RuntimeError("讀不到影片的聲音，這支影片可能沒有聲音軌")
+    return np.frombuffer(r.stdout, dtype=np.int16).astype(np.float32)
+
+
+def find_offset(a_path, b_path, rate=4000):
+    """回傳 (off, 信心)：A 機時間 = B 機時間 + off。用 GCC-PHAT 互相關找兩支聲音的時間差。"""
+    import numpy as np
+    a, b = pcm(a_path, rate), pcm(b_path, rate)
+    n = 1 << int(np.ceil(np.log2(len(a) + len(b))))
+    X = np.fft.rfft(a - a.mean(), n) * np.conj(np.fft.rfft(b - b.mean(), n))
+    cc = np.fft.irfft(X / (np.abs(X) + 1e-9), n)
+    cc = np.concatenate((cc[-(len(b) - 1):], cc[:len(a)]))       # lag 從 -(len(b)-1) 到 len(a)-1
+    k = int(np.argmax(cc))
+    lag = k - (len(b) - 1)
+    peak = cc[k]
+    conf = float(peak / (np.std(cc) + 1e-9))
+    return lag / rate, conf
+
+
+def do_sync(a, b):
+    _, va, _ = video_of(a)
+    _, vb, _ = video_of(b)
+
+    def fn(report):
+        report(10, "比對兩台的聲音，找出時間差…")
+        off, conf = find_offset(va, vb)
+        return {"off": round(off, 3), "conf": round(conf, 1), "ok": conf >= 8}
+    return fn
+
+
 def duration_of(path):
     r = subprocess.run([ffmpeg(), "-hide_banner", "-i", str(path)], capture_output=True, text=True,
                        encoding="utf-8", errors="replace")
@@ -98,30 +134,55 @@ def ensure_font(report):
     tmp.replace(FONT_FILE)
 
 
-def do_export(vid, srt, want_video, size, margin):
-    d, video, name = video_of(vid)
-    stem = Path(name).stem
+def do_export(targets, size, margin):
+    """targets: [{id, srt, video(bool), label, audio: {id, delta} 或 None}]，每台各輸出一份。"""
     OUT.mkdir(exist_ok=True)
-    srt_out = OUT / f"{stem}_字幕.srt"
-    srt_out.write_text(srt, encoding="utf-8-sig")
-    (d / "subs.srt").write_text(srt, encoding="utf-8")
+    plan, used = [], set()
+    for t in targets:
+        d, video, name = video_of(t["id"])
+        stem = Path(name).stem
+        if stem in used:
+            stem += "_" + (t.get("label") or "2")
+        used.add(stem)
+        srt_out = OUT / f"{stem}_字幕.srt"
+        srt_out.write_text(t["srt"], encoding="utf-8-sig")
+        (d / "subs.srt").write_text(t["srt"], encoding="utf-8")
+        plan.append((t, d, video, stem, srt_out))
 
     def fn(report):
-        result = {"srt": f"/download/{srt_out.name}", "folder": str(OUT)}
-        if not want_video:
-            return result
-        ensure_font(report)
+        result = {"files": [], "folder": str(OUT)}
+        vids = [x for x in plan if x[0].get("video")]
+        for t, d, video, stem, srt_out in plan:
+            result["files"].append({"label": t.get("label") or "", "kind": "srt", "url": f"/download/{srt_out.name}"})
+        if vids:
+            ensure_font(report)
+        for i, (t, d, video, stem, srt_out) in enumerate(vids):
+            part = lambda pct, msg, i=i: report((i * 100 + pct) / len(vids), (f"{t['label']}：" if t.get("label") else "") + msg)
+            url = burn(d, video, stem, t.get("audio"), size, margin, part)
+            result["files"].append({"label": t.get("label") or "", "kind": "video", "url": url})
+        return result
+    return fn
+
+
+def burn(d, video, stem, audio, size, margin, report):
         mp4_out = OUT / f"{stem}_含字幕.mp4"
         total = duration_of(video) or 1
         fonts_rel = os.path.relpath(FONTS, d).replace("\\", "/")
         style = (f"FontName=Noto Sans TC,FontSize={SIZES.get(size, 20)},Bold=1,PrimaryColour=&H00FFFFFF,"
                  f"OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1,MarginV={int(margin)}")
         tmp = d / "burn.mp4"
-        cmd = [ffmpeg(), "-hide_banner", "-y", "-i", video.name,
-               "-vf", f"subtitles=subs.srt:charenc=UTF-8:fontsdir={fonts_rel}:force_style='{style}'",
-               "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-               "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
-               "-progress", "pipe:1", "-nostats", tmp.name]
+        cmd = [ffmpeg(), "-hide_banner", "-y", "-i", video.name]
+        amap = ["-map", "0:v:0", "-map", "0:a:0?"]
+        if audio and audio.get("id"):                    # 換成主要聲音（依兩台的時間差對齊）
+            _, apath, _ = video_of(audio["id"])
+            delta = float(audio.get("delta") or 0)
+            cmd += (["-ss", f"{delta:.3f}"] if delta > 0 else []) + ["-i", str(apath)]
+            af = (f"adelay={round(-delta * 1000)}:all=1," if delta < 0 else "") + "apad"   # 主要聲音較晚開始：前面補靜音
+            amap = ["-map", "0:v:0", "-map", "1:a:0", "-af", af, "-shortest"]
+        cmd += ["-vf", f"subtitles=subs.srt:charenc=UTF-8:fontsdir={fonts_rel}:force_style='{style}'", *amap,
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+                "-progress", "pipe:1", "-nostats", tmp.name]
         report(2, "開始把字幕燒進影片…")
         p = subprocess.Popen(cmd, cwd=d, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                              encoding="utf-8", errors="replace")
@@ -138,9 +199,7 @@ def do_export(vid, srt, want_video, size, margin):
         if p.wait() != 0:
             raise RuntimeError("ffmpeg 輸出失敗：" + "".join(err[-5:]).strip()[-300:])
         shutil.move(str(tmp), mp4_out)
-        result["video"] = f"/download/{mp4_out.name}"
-        return result
-    return fn
+        return f"/download/{mp4_out.name}"
 
 
 def open_folder(path):
@@ -257,9 +316,11 @@ class H(BaseHTTPRequestHandler):
                 job = new_job("transcribe", do_transcribe(b["id"], b.get("show"), model, b.get("lang") or "zh"))
                 return self.send_json(job)
             if p == "/api/export":
-                job = new_job("export", do_export(b["id"], b["srt"], bool(b.get("video")),
-                                                  b.get("size", "中"), b.get("margin", 24)))
+                targets = b.get("targets") or [{"id": b["id"], "srt": b["srt"], "video": bool(b.get("video"))}]
+                job = new_job("export", do_export(targets, b.get("size", "中"), b.get("margin", 24)))
                 return self.send_json(job)
+            if p == "/api/sync":
+                return self.send_json(new_job("sync", do_sync(b["a"], b["b"])))
             if p == "/api/open-folder":
                 open_folder(OUT)
                 return self.send_json({"ok": True})

@@ -63,6 +63,14 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;displa
 #transport .sp{margin-left:auto;display:flex;gap:6px;align-items:center;color:var(--mute);font-size:13px}
 
 /* 調整卡 */
+[hidden]{display:none!important}
+#cams{background:var(--p1);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+#cams .camT{color:var(--ink);font-size:13px}
+#cams .seg{display:inline-flex;align-items:center;gap:4px}
+#cams .seg .lbl{color:var(--mute);margin-right:2px}
+#cams .seg button{padding:4px 10px;font-size:13px}
+#offTxt{min-width:70px;text-align:center;color:var(--ink)}
+#camInfo:empty{display:none}
 #tune{background:var(--p1);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:10px}
 #tuneHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #tgt{flex:1;display:flex;gap:8px;align-items:baseline;overflow:hidden;white-space:nowrap}
@@ -209,6 +217,19 @@ dialog h3{margin:0 0 4px;font-size:19px}
    <span class="sp">速度 <select id="rate" aria-label="播放速度"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option></select></span>
    <button id="listToggle" aria-expanded="true" title="收起後只看影片（快捷鍵 L）">收起字幕列表 ▸</button>
   </div>
+  <div id="cams" hidden>
+   <input type="file" id="fileB" accept="video/*" hidden>
+   <div id="camNoB" class="row"><b class="camT">雙機</b><span class="msg">同一場有兩台攝影機？加入 B 機，字幕只要修一次，兩台各自輸出。</span><button id="addB">＋ 加入 B 機影片</button></div>
+   <div id="camHasB" class="row" hidden>
+    <b class="camT">雙機</b>
+    <span class="seg" role="group" aria-label="看哪一台"><span class="lbl">畫面</span><button id="viewA">A 機</button><button id="viewB">B 機</button></span>
+    <span class="seg" role="group" aria-label="主要聲音"><span class="lbl">主要聲音</span><button id="mainA">A 機</button><button id="mainB">B 機</button></span>
+    <span class="seg" title="B 機比 A 機晚開始錄的秒數"><span class="lbl">B 機時間差</span><button id="offM" aria-label="減 0.1 秒">−</button><span id="offTxt" class="num">0.00 秒</span><button id="offP" aria-label="加 0.1 秒">＋</button><button id="reSync">重新自動對齊</button></span>
+    <button id="rmB" class="ghost" title="不用 B 機了">移除 B 機</button>
+   </div>
+   <div id="camInfo" class="msg"></div>
+   <div id="camProg" hidden><div class="bar"><i id="camBar"></i></div><div id="camMsg" class="msg" style="margin-top:4px"></div></div>
+  </div>
   <div id="tune">
    <div id="tuneHead">
     <div id="tgt">正在調 <span id="tgtNo"></span><span id="tgtTxt"></span><span id="tgtTime" class="num"></span></div>
@@ -277,6 +298,12 @@ dialog h3{margin:0 0 4px;font-size:19px}
  <div class="msg">勾選要輸出的檔案。</div>
  <label class="opt"><input type="checkbox" id="oSrt" checked><span><b>字幕檔（SRT）</b><small>可以上傳 YouTube，或給剪輯軟體使用。</small></span></label>
  <label class="opt" id="oVidBox"><input type="checkbox" id="oVid"><span><b>影片＋字幕（MP4）</b><small id="oVidTip">把字幕直接燒進畫面，任何播放器都看得到。影片越長，輸出越久。</small></span></label>
+ <div id="oCams" hidden>
+  <label class="opt"><input type="checkbox" id="oVidA" checked><span><b>A 機：影片＋字幕（MP4）</b><small id="oNameA"></small></span></label>
+  <label class="opt"><input type="checkbox" id="oVidB" checked><span><b>B 機：影片＋字幕（MP4）</b><small id="oNameB"></small></span></label>
+  <label class="field" style="margin-top:8px">影片的聲音<select id="oAudio"><option value="main" selected>兩支都用主要聲音</option><option value="own">各自用原本的聲音</option></select></label>
+  <div class="msg" style="margin-top:4px">字幕檔（SRT）也會兩台各出一份，時間已經各自對好。</div>
+ </div>
  <div class="row" style="margin-top:12px">
   <label class="field">字的大小<select id="fSize"><option>小</option><option selected>中</option><option>大</option></select></label>
   <label class="field">離底部<select id="fMargin"><option value="14">貼近底部</option><option value="24" selected>一般</option><option value="40">高一點</option></select></label>
@@ -297,6 +324,7 @@ const KEY = 'csub-studio-v2', OLDKEY = 'csub-timeline-v1';
 const SAMPLE = [[1.0, 3.2, '歡迎收看明燈奇案'], [3.4, 6.1, '今天來聊量化交易的回測'], [6.3, 9.0, '先講停損要怎麼設'], [9.2, 12.4, '再談移動停利'], [12.6, 15.8, '最後看券商API怎麼串接']];
 const vid = $('vid'), track = $('track'), inner = $('inner'), blocksEl = $('blocks');
 let subs = [], name = '', sel = 0, pps = 90, hist = [], fut = [], locked = false, filter = 'all';
+let mediaB = null, mainCam = 'A', view = 'A';   // 雙機：mediaB = {id, name, off}
 let studio = null, media = null;          // studio = /api/info 的結果；media = {id, name}
 let hasVid = false, clockT = 0, clockOn = false, clockLast = 0, typing = false;
 
@@ -323,17 +351,20 @@ function readSrt(txt) {
   }
   return out.sort((x, y) => x.s - y.s);
 }
-const writeSrt = () => subs.map((u, i) => `${i + 1}\n${srtTime(u.s)} --> ${srtTime(u.e)}\n${u.t}\n`).join('\n');
+const writeSrt = (shift = 0) => subs.map(u => ({ s: u.s - shift, e: u.e - shift, t: u.t })).filter(u => u.e > 0)
+  .map((u, i) => `${i + 1}\n${srtTime(u.s)} --> ${srtTime(u.e)}\n${u.t}\n`).join('\n');
 
 /* ---------- 播放 ---------- */
-const dur = () => hasVid && isFinite(vid.duration) ? vid.duration : Math.max(60, (subs.at(-1)?.e || 0) + 10);
-const now = () => hasVid ? vid.currentTime : clockT;
+const offOf = c => c === 'B' && mediaB ? mediaB.off : 0;          // A 機時間 = 該機時間 + off
+const offView = () => offOf(view);
+const dur = () => hasVid && isFinite(vid.duration) ? vid.duration + offView() : Math.max(60, (subs.at(-1)?.e || 0) + 10);
+const now = () => hasVid ? vid.currentTime + offView() : clockT;
 const playing = () => hasVid ? !vid.paused : clockOn;
-function seek(t) { t = Math.min(Math.max(0, t), dur()); if (hasVid) vid.currentTime = t; else clockT = t; tick(true); }
+function seek(t) { t = Math.min(Math.max(0, t), dur()); if (hasVid) vid.currentTime = Math.max(0, t - offView()); else clockT = t; tick(true); }
 function toggle() { if (hasVid) vid.paused ? vid.play().catch(() => {}) : vid.pause(); else { clockOn = !clockOn; clockLast = performance.now(); } playBtn(); }
 function playBtn() { const p = playing(); $('play').querySelector('use').setAttribute('href', p ? '#i-pause' : '#i-play'); $('play').querySelector('span').textContent = p ? '暫停' : '播放'; }
 vid.addEventListener('play', playBtn); vid.addEventListener('pause', playBtn);
-vid.addEventListener('loadedmetadata', () => { $('durTxt').textContent = '/ ' + fmt(vid.duration); renderTl(); tick(true); capStyle(); });
+vid.addEventListener('loadedmetadata', () => { $('durTxt').textContent = '/ ' + fmt(dur()); renderTl(); tick(true); capStyle(); });
 vid.addEventListener('error', () => { if (vid.getAttribute('src')) toast('這個影片瀏覽器播不了，建議先轉成 MP4'); });
 $('rate').onchange = e => { vid.playbackRate = +e.target.value; };
 
@@ -360,7 +391,7 @@ function setList(hide) {
   if (typeof renderTl === 'function' && subs.length) { renderTl(); tick(true); }
 }
 function store() {
-  const d = { subs, name, sel, media, locked };
+  const d = { subs, name, sel, media, locked, mediaB, mainCam, view };
   try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
   window.claude?.hot?.snapshot?.(() => d);
 }
@@ -652,7 +683,7 @@ async function openVideo(f) {
   if (!subs.length || name === '範例字幕') name = f.name.replace(/\.[^.]+$/, '');
   if (!studio) { media = { name: f.name }; stepper(); store(); toast('影片已載入'); return; }
   if (media?.id && media.name === f.name) { stepper(); toast('影片已載入'); return; }
-  media = null; stepper();
+  media = null; mediaB = null; mainCam = 'A'; view = 'A'; camsUi(); stepper();
   $('genProg').hidden = false; $('gen').disabled = true; $('genMsg').textContent = '把影片放進工作室…'; $('genBar').style.width = '0';
   await new Promise(res => {
     const x = new XMLHttpRequest(); x.open('POST', '/api/upload');
@@ -662,7 +693,7 @@ async function openVideo(f) {
     x.onerror = () => { toast('影片放進工作室失敗，請確認工作室視窗沒有關掉'); res(); };
     x.send(f);
   });
-  $('gen').disabled = !media; $('genProg').hidden = true; store(); stepper();
+  $('gen').disabled = !media; $('genProg').hidden = true; store(); stepper(); camsUi();
   toast(media ? (subs.length ? '影片已載入' : '影片已載入，選好節目就能產生字幕') : '影片可以看，但沒辦法產生字幕或輸出影片');
 }
 let dc = 0;
@@ -683,13 +714,69 @@ async function poll(id, bar, msg) {
 $('gen').onclick = async () => {
   if (!media?.id) { toast('先選擇影片'); return; }
   $('gen').disabled = true; $('genProg').hidden = false; $('genMsg').textContent = '開始…'; $('genBar').style.width = '0';
-  const job = await api('/api/transcribe', { id: media.id, show: $('show').value, model: $('model').value, lang: new URLSearchParams(location.search).get('lang') || 'zh' });
+  const mid = mainCam === 'B' && mediaB ? mediaB.id : media.id, moff = offOf(mainCam);
+  const job = await api('/api/transcribe', { id: mid, show: $('show').value, model: $('model').value, lang: new URLSearchParams(location.search).get('lang') || 'zh' });
   const j = job.id ? await poll(job.id, 'genBar', 'genMsg') : { state: 'error', msg: job.error };
   $('gen').disabled = false;
   if (j.state !== 'done') { $('genMsg').textContent = j.msg || '失敗'; return; }
-  subs = j.result.subs; name = media.name.replace(/\.[^.]+$/, ''); sel = 0; hist = []; fut = []; all();
+  subs = j.result.subs.map(u => ({ s: Math.max(0, u.s + moff), e: u.e + moff, t: u.t })).filter(u => u.e > 0); name = media.name.replace(/\.[^.]+$/, ''); sel = 0; hist = []; fut = []; all();
   $('genProg').hidden = true; toast(`產生了 ${subs.length} 條字幕，開始邊看邊修吧`);
 };
+
+/* ---------- 雙機 ---------- */
+function camsUi() {
+  $('cams').hidden = !(studio && media?.id);
+  $('camNoB').hidden = !!mediaB; $('camHasB').hidden = !mediaB;
+  if (!mediaB) { $('camInfo').textContent = ''; return; }
+  $('viewA').classList.toggle('on', view === 'A'); $('viewB').classList.toggle('on', view === 'B');
+  $('mainA').classList.toggle('on', mainCam === 'A'); $('mainB').classList.toggle('on', mainCam === 'B');
+  const o = mediaB.off;
+  $('offTxt').textContent = (o >= 0 ? '+' : '−') + Math.abs(o).toFixed(2) + ' 秒';
+  $('camInfo').textContent = `A 機：${media.name}　B 機：${mediaB.name}　` +
+    (Math.abs(o) < 0.005 ? '兩台同時開始錄。' : o > 0 ? `B 機比 A 機晚 ${o.toFixed(2)} 秒開始錄。` : `B 機比 A 機早 ${(-o).toFixed(2)} 秒開始錄。`) +
+    (mediaB.ok === false ? '　⚠ 自動對齊沒把握，請切到 B 機看畫面和字幕對不對，再用 −／＋ 微調。' : '');
+}
+function showCam(c, keep = true) {
+  if (c === 'B' && !mediaB) return;
+  const t = now(), was = playing(); view = c;
+  vid.src = '/media/' + (c === 'B' ? mediaB.id : media.id);
+  if (keep) vid.addEventListener('loadedmetadata', () => { seek(t); if (was) vid.play().catch(() => {}); }, { once: true });
+  camsUi(); store();
+}
+function upload(f, bar, msg) {
+  return new Promise(res => {
+    const x = new XMLHttpRequest(); x.open('POST', '/api/upload');
+    x.setRequestHeader('X-Filename', encodeURIComponent(f.name));
+    x.upload.onprogress = e => { if (e.lengthComputable) { const p = e.loaded / e.total * 100; $(bar).style.width = p + '%'; $(msg).textContent = `把 ${f.name} 放進工作室… ${p.toFixed(0)}%`; } };
+    x.onload = () => { try { const r = JSON.parse(x.responseText); res({ id: r.id, name: r.name }); } catch (e) { res(null); } };
+    x.onerror = () => res(null);
+    x.send(f);
+  });
+}
+async function syncB() {
+  $('camProg').hidden = false; $('camBar').style.width = '0'; $('camMsg').textContent = '比對兩台的聲音…';
+  const job = await api('/api/sync', { a: media.id, b: mediaB.id });
+  const j = job.id ? await poll(job.id, 'camBar', 'camMsg') : { state: 'error', msg: job.error };
+  $('camProg').hidden = true;
+  if (j.state !== 'done') { mediaB.ok = false; toast('自動對齊失敗：' + (j.msg || '') + '，請手動調時間差'); }
+  else { mediaB.off = j.result.off; mediaB.ok = j.result.ok; toast(j.result.ok ? 'B 機已自動對齊' : '自動對齊沒把握，請確認後微調'); }
+  camsUi(); store(); if (view === 'B') { const t = now(); seek(t); }
+}
+$('addB').onclick = () => $('fileB').click();
+$('fileB').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f || !media?.id) return;
+  $('camProg').hidden = false; $('camBar').style.width = '0';
+  const r = await upload(f, 'camBar', 'camMsg');
+  if (!r) { $('camProg').hidden = true; toast('B 機影片放進工作室失敗'); return; }
+  mediaB = { ...r, off: 0 }; camsUi(); await syncB();
+};
+$('reSync').onclick = () => syncB();
+$('rmB').onclick = () => { if (view === 'B') showCam('A'); mediaB = null; mainCam = 'A'; camsUi(); store(); toast('已移除 B 機'); };
+$('viewA').onclick = () => showCam('A'); $('viewB').onclick = () => showCam('B');
+$('mainA').onclick = () => { mainCam = 'A'; camsUi(); store(); toast('主要聲音：A 機（產生字幕和輸出影片都用它）'); };
+$('mainB').onclick = () => { mainCam = 'B'; camsUi(); store(); toast('主要聲音：B 機（產生字幕和輸出影片都用它）'); };
+const nudge = d => { if (!mediaB) return; const t = now(); mediaB.off = Math.round((mediaB.off + d) * 100) / 100; mediaB.ok = true; camsUi(); store(); seek(t); };
+$('offM').onclick = () => nudge(-0.1); $('offP').onclick = () => nudge(0.1);
 
 /* ---------- 輸出 ---------- */
 let dl = null;
@@ -699,23 +786,34 @@ $('exportBtn').onclick = () => {
   const canVid = !!(studio && media?.id);
   $('oVidBox').classList.toggle('off', !canVid); $('oVid').disabled = !canVid; if (!canVid) $('oVid').checked = false;
   $('oVidTip').textContent = canVid ? '把字幕直接燒進畫面，任何播放器都看得到。影片越長，輸出越久。' : (studio ? '要先選擇影片才能輸出。' : '網頁版不能輸出影片，請用本機的「字幕工作室」。');
+  const two = canVid && !!mediaB;
+  $('oCams').hidden = !two; $('oVidBox').hidden = two;
+  if (two) { $('oNameA').textContent = media.name; $('oNameB').textContent = mediaB.name; $('oAudio').options[0].textContent = `兩支都用主要聲音（${mainCam} 機）`; }
   $('expProg').hidden = true; $('expDone').hidden = true; $('expGo').disabled = false; $('exp').showModal();
 };
 $('expClose').onclick = () => $('exp').close();
 $('expGo').onclick = async () => {
-  const wantSrt = $('oSrt').checked, wantVid = $('oVid').checked;
+  const two = !$('oCams').hidden;
+  const wantSrt = $('oSrt').checked, wantVid = two ? ($('oVidA').checked || $('oVidB').checked) : $('oVid').checked;
   if (!wantSrt && !wantVid) { toast('至少勾一個'); return; }
   const fn = (name || '字幕') + '_字幕.srt', txt = writeSrt();
   if (!studio || !media?.id) { await saveLocal(fn, txt); $('exp').close(); return; }
   $('expGo').disabled = true; $('expProg').hidden = false; $('expBar').style.width = '0'; $('expMsg').textContent = '準備中…';
-  const job = await api('/api/export', { id: media.id, srt: txt, video: wantVid, size: $('fSize').value, margin: +$('fMargin').value });
+  const cams = two ? ['A', 'B'] : ['A'], useMain = two && $('oAudio').value === 'main';
+  const mainId = mainCam === 'B' ? mediaB.id : media.id;
+  const targets = cams.map(c => ({
+    id: c === 'B' ? mediaB.id : media.id, label: two ? c + ' 機' : '', srt: writeSrt(offOf(c)),
+    video: two ? $('oVid' + c).checked : wantVid,
+    audio: useMain && c !== mainCam ? { id: mainId, delta: offOf(c) - offOf(mainCam) } : null,
+  })).filter(t => wantSrt || t.video);
+  const job = await api('/api/export', { targets, size: $('fSize').value, margin: +$('fMargin').value });
   const j = job.id ? await poll(job.id, 'expBar', 'expMsg') : { state: 'error', msg: job.error };
   $('expGo').disabled = false;
   if (j.state !== 'done') { $('expMsg').textContent = j.msg; return; }
   $('expBar').style.width = '100%'; $('expMsg').textContent = '完成！檔案放在「輸出」資料夾。';
   const d = $('expDone'); d.innerHTML = ''; d.hidden = false;
   const link = (href, label) => { const a = document.createElement('a'); a.href = href; a.textContent = label; a.style.color = '#c4b5fd'; a.download = ''; d.appendChild(a); };
-  if (wantSrt) link(j.result.srt, '下載字幕檔'); if (j.result.video) link(j.result.video, '下載影片');
+  for (const f of j.result.files) if (f.kind === 'video' || wantSrt) link(f.url, (f.label ? f.label + ' ' : '') + (f.kind === 'video' ? '下載影片' : '下載字幕檔'));
   const ob = document.createElement('button'); ob.textContent = '打開輸出資料夾'; ob.onclick = () => api('/api/open-folder', {}); d.appendChild(ob);
 };
 async function saveLocal(fn, txt) {
@@ -775,12 +873,17 @@ async function start(d) {
     if (studio && media?.id) {                         // 本機版：影片還在工作室裡就直接接上
       const ok = await fetch('/media/' + media.id, { method: 'HEAD' }).then(r => r.ok).catch(() => false);
       if (ok) { vid.src = '/media/' + media.id; vid.style.display = 'block'; hasVid = true; } else media = null;
+      mediaB = null;
+      if (media && saved.mediaB?.id && await fetch('/media/' + saved.mediaB.id, { method: 'HEAD' }).then(r => r.ok).catch(() => false)) {
+        mediaB = saved.mediaB; mainCam = saved.mainCam === 'B' ? 'B' : 'A';
+        if (saved.view === 'B') { view = 'B'; vid.src = '/media/' + mediaB.id; }
+      }
     }
     setLock(!!saved.locked);
     setTimeout(() => toast('已接續上次的工作'), 400);
   } else if (!studio) { subs = SAMPLE.map(([s, e, t]) => ({ s, e, t })); name = '範例字幕'; }
   $('gen').disabled = !(studio && media?.id);
-  fix(); all(); requestAnimationFrame(loop);
+  camsUi(); fix(); all(); requestAnimationFrame(loop);
 }
 const hot = window.claude?.hot;
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
