@@ -15,3 +15,4 @@
 
 關掉瀏覽器分頁 20 分鐘後，字幕工作室會自動結束。
 Apple 晶片（M1 以後）請下載 SubtitleStudio-mac.dmg；Intel Mac 請下載 SubtitleStudio-mac-intel.dmg。
+Apple 晶片也可以用 Intel 版（第一次會問要不要安裝 Rosetta，按「安裝」），只是產生字幕比較慢。
