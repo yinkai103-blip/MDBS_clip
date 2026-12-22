@@ -11,8 +11,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-env:
-  DEPS: faster-whisper opencc-python-reimplemented "av<16" imageio-ffmpeg certifi pyinstaller
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -44,6 +42,8 @@ jobs:
 
   windows:
     needs: release
+    strategy:
+      fail-fast: false
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +52,7 @@ jobs:
           python-version: "3.12"
       - name: 安裝套件
         shell: bash
-        run: python -m pip install -q $DEPS
+        run: python -m pip install -q -r packaging/requirements.txt
       - name: 打包程式
         shell: bash
         run: python -m PyInstaller --noconfirm --distpath dist --workpath build packaging/studio.spec
@@ -82,7 +82,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: 安裝套件
-        run: python -m pip install -q $DEPS
+        run: python -m pip install -q -r packaging/requirements.txt
       - name: 打包程式
         run: python -m PyInstaller --noconfirm --distpath dist --workpath build packaging/studio.spec
       - name: 自我檢查
