@@ -8,9 +8,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#0e1014;--p1:#161920;--p2:#1d2129;--p3:#262b35;--line:#2b303b;--ink:#eceef3;--mute:#8d95a5;--play:#ff7a1a;--sel:#8b5cf6;--selS:#8b5cf622;--mark:#f5b301;--warn:#ff6b6b;--r:10px}
+:root{color-scheme:dark;--bg:#0e1014;--p1:#161920;--p2:#1d2129;--p3:#262b35;--line:#2b303b;--ink:#eceef3;--mute:#8d95a5;--play:#ff7a1a;--sel:#8b5cf6;--selS:#8b5cf622;--mark:#f5b301;--head:#2ee6d6;--warn:#ff6b6b;--r:10px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
+body{height:100vh;height:100dvh}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC",Geist,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
 button,input,textarea,select{font:inherit;color:inherit}
 .num{font-family:Geist,ui-monospace,monospace;font-variant-numeric:tabular-nums}
@@ -39,11 +40,11 @@ h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.02em}
 #mode{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:2px 9px}
 
 /* 主區 */
-main{flex:1;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(330px,1fr);gap:12px;padding:12px 16px;min-height:0}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#side{min-height:60vh}}
-#stage{display:flex;flex-direction:column;gap:10px;min-height:0}
-#screen{position:relative;background:#000;border-radius:var(--r);aspect-ratio:16/9;overflow:hidden;display:grid;place-items:center;max-height:58vh}
-video{width:100%;height:100%;object-fit:contain;display:none}
+main{flex:1 1 0;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(330px,1fr);grid-template-rows:minmax(0,1fr);gap:12px;padding:12px 16px;min-height:0}
+@media(max-width:900px){body{height:auto;min-height:100dvh}main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}#side{height:60vh}#stage{overflow:visible}#tl{position:sticky;bottom:0;z-index:5}}
+#stage{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
+#screen{position:relative;background:#000;border-radius:var(--r);overflow:hidden;display:grid;place-items:center;flex:1 1 auto;min-height:200px;max-height:62vh;aspect-ratio:16/9}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none}
 #cap{position:absolute;left:4%;right:4%;text-align:center;color:#fff;font-weight:700;white-space:pre-line;pointer-events:none;text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 3px 4px #000c;line-height:1.25}
 #empty{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 50% 40%,#1b1f29,#0b0c10)}
 #drop{border:2px dashed #3a4150;border-radius:14px;padding:22px 26px;text-align:center;max-width:460px;display:flex;flex-direction:column;gap:12px;align-items:center}
@@ -82,6 +83,8 @@ body.locked .tl-edit{opacity:.35;pointer-events:none}
 #filters button{min-height:32px;font-size:13px;padding:0 10px;border-radius:99px}
 #q{flex:1;min-width:120px;min-height:34px;font-size:15px}
 #list{overflow-y:auto;flex:1;position:relative}
+#fEmpty{padding:28px 20px;color:var(--mute);text-align:center;line-height:1.8}
+#fEmpty button{margin-top:8px}
 .it{display:grid;grid-template-columns:34px minmax(0,1fr) 36px;gap:2px 8px;padding:8px 10px 8px 8px;border-bottom:1px solid var(--line);border-left:3px solid transparent}
 .it.on{border-left-color:var(--play);background:#ff7a1a10}
 .it.sel{background:var(--selS);box-shadow:inset 0 0 0 1px var(--sel)}
@@ -110,26 +113,30 @@ body.locked .tm input{pointer-events:none}
 .msg{font-size:13px;color:var(--mute)}
 
 /* 時間軸 */
-#tl{border-top:1px solid var(--line);background:var(--p1);padding:8px 16px 10px}
+#tl{flex:none;border-top:1px solid var(--line);background:var(--p1);padding:8px 16px 10px}
+body.tlHidden #tlbar>:not(#tlToggle),body.tlHidden #track,body.tlHidden #help{display:none}
+body.tlHidden #tlbar{margin-bottom:0}
+#tlToggle{padding:4px 10px;font-size:13px}
 #tlbar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;color:var(--mute);margin-bottom:6px}
 #tlbar label{display:flex;gap:6px;align-items:center}
 #tlbar input[type=range]{width:120px;accent-color:var(--sel)}
 #track{position:relative;overflow-x:auto;overflow-y:hidden;height:104px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 #inner{position:relative;height:100%}
+#tlEmpty{position:absolute;inset:22px 0 0;display:none;place-items:center;color:var(--mute);font-size:14px;pointer-events:none}
 #ruler{position:absolute;left:0;top:0;height:22px;pointer-events:none}
 .b{position:absolute;top:30px;height:58px;background:#2d3340;color:#d7dbe3;border-radius:6px;font-size:12px;line-height:1.3;padding:6px 9px;overflow:hidden;cursor:grab;user-select:none;touch-action:none;white-space:nowrap;text-overflow:ellipsis;border:1px solid #3a4150}
 .b::before,.b::after{content:"";position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize}
 .b::before{left:0}.b::after{right:0}
 .b:hover::before,.b:hover::after{background:#ffffff30}
-.b.sel{background:var(--sel);border-color:#b9a2ff;color:#fff}
+.b.sel{background:var(--sel);border:2px solid #fff;color:#fff;top:26px;height:66px;z-index:2;box-shadow:0 4px 14px #0009;font-weight:600}
 .b.on{background:var(--play);border-color:#ffb07a;color:#1a0d00}
-.b.on.sel{box-shadow:0 0 0 3px var(--sel)}
+.b.on.sel{background:var(--play);color:#1a0d00;border:2px solid #fff;box-shadow:0 0 0 3px var(--sel),0 4px 14px #0009}
 .b.mk{border-top:4px solid var(--mark)}
 .b.gap{background:repeating-linear-gradient(45deg,#f5b30040 0 6px,transparent 6px 12px);border:1px dashed var(--mark);pointer-events:none}
 body.locked .b{cursor:pointer}
-#head{position:absolute;top:0;bottom:0;width:2px;background:var(--play);pointer-events:none;z-index:3}
-#head::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top-color:var(--play)}
-#snap{position:absolute;top:22px;bottom:0;width:0;border-left:2px dashed #7dd3fc;pointer-events:none;z-index:2;display:none}
+#head{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--head);box-shadow:0 0 0 1px #000a,0 0 10px #2ee6d6aa;pointer-events:none;z-index:4}
+#head::before{content:"";position:absolute;top:0;left:-6px;border:7.5px solid transparent;border-top:10px solid var(--head)}
+#snap{position:absolute;top:22px;bottom:0;width:0;border-left:2px dashed #ffffff;pointer-events:none;z-index:2;display:none}
 #help{font-size:12px;color:var(--mute);display:flex;flex-wrap:wrap;gap:3px 14px;margin-top:7px}
 
 /* 浮層 */
@@ -210,7 +217,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
    <div class="tools tl-edit">整片
     <button data-sh="-0.5">提早 0.5 秒</button><button data-sh="-0.1">提早 0.1</button><button data-sh="0.1">延後 0.1</button><button data-sh="0.5">延後 0.5 秒</button>
     <span style="margin-left:8px">這條</span>
-    <button id="add">後面加一條</button><button id="merge">與下一條合併</button><button id="del">刪除</button>
+    <button id="add">後面加一條</button><button id="merge">與下一條合併</button><button id="del" title="Delete 鍵">刪除 <kbd>Del</kbd></button>
    </div>
   </div>
  </section>
@@ -246,16 +253,16 @@ dialog h3{margin:0 0 4px;font-size:19px}
 
 <section id="tl">
  <div id="tlbar">
-  <span>時間軸</span>
+  <button id="tlToggle" aria-expanded="true" title="收起後只看影片和字幕列表">收起時間軸 ▾</button>
   <label><input type="checkbox" id="snapOn" checked> 自動吸附到前後字幕</label>
   <label>縮放 <input type="range" id="zoom" min="20" max="300" value="90" aria-label="時間軸縮放"></label>
   <span>拖中間移動，拖兩側改長短；按住 Alt 暫時不吸附</span>
  </div>
- <div id="track"><div id="inner"><canvas id="ruler"></canvas><div id="blocks"></div><div id="snap"></div><div id="head"></div></div></div>
+ <div id="track"><div id="tlEmpty">產生或載入字幕後，字幕塊會出現在這裡</div><div id="inner"><canvas id="ruler"></canvas><div id="blocks"></div><div id="snap"></div><div id="head"></div></div></div>
  <div id="help">
   <span><kbd>空白</kbd> 播放／暫停</span><span><kbd>←</kbd><kbd>→</kbd> 前後 1 秒</span><span><kbd>↑</kbd><kbd>↓</kbd> 上／下一條</span>
   <span><kbd>A</kbd> 左切 <kbd>S</kbd> 右切 <kbd>D</kbd> 往右補滿</span><span><kbd>M</kbd> 標記 <kbd>N</kbd> 下一個標記</span>
-  <span>文字裡 <kbd>Enter</kbd> 從游標切開（鎖定時是跳下一條），<kbd>Shift</kbd>+<kbd>Enter</kbd> 換行</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原</span>
+  <span>文字裡 <kbd>Enter</kbd> 從游標切開（鎖定時是跳下一條），<kbd>Shift</kbd>+<kbd>Enter</kbd> 換行</span><span><kbd>Delete</kbd> 刪除選中</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原</span>
  </div>
 </section>
 
@@ -330,6 +337,14 @@ function push() { hist.push(snap()); if (hist.length > 300) hist.shift(); fut = 
 function undo() { if (!hist.length) return; fut.push(snap()); subs = JSON.parse(hist.pop()); fix(); all(); toast('已復原'); }
 function redo() { if (!fut.length) return; hist.push(snap()); subs = JSON.parse(fut.pop()); fix(); all(); toast('已重做'); }
 function btns() { $('undo').disabled = !hist.length; $('redo').disabled = !fut.length; }
+const TLKEY = 'csub-tl-hidden';
+function setTl(hide) {
+  document.body.classList.toggle('tlHidden', hide);
+  $('tlToggle').textContent = hide ? '展開時間軸 ▴' : '收起時間軸 ▾';
+  $('tlToggle').setAttribute('aria-expanded', String(!hide));
+  try { localStorage.setItem(TLKEY, hide ? '1' : ''); } catch (e) {}
+  if (!hide && typeof renderTl === 'function' && subs.length) { renderTl(); tick(true); }
+}
 function store() {
   const d = { subs, name, sel, media, locked };
   try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
@@ -355,6 +370,7 @@ function stepper() {
   $('noSubs').style.display = subs.length ? 'none' : 'flex';
   $('list').style.display = subs.length ? 'block' : 'none';
   $('dropSrt').hidden = !!subs.length;
+  $('tlEmpty').style.display = subs.length ? 'none' : 'grid';
   if (!hasVid && subs.length) $('dropTip').textContent = media ? `請再選一次影片「${media.name}」，字幕已保留。` : '選擇要搭配這份字幕的影片。';
 }
 
@@ -389,14 +405,23 @@ function counts() {
   $('nWarn').textContent = subs.filter((_, i) => warns(i).length).length;
 }
 function applyFilter() {
-  const q = $('q').value.trim();
+  const q = $('q').value.trim(); let shown = 0;
   [...$('list').children].forEach((r, i) => {
     const u = subs[i]; let ok = filter === 'all' || (filter === 'mark' && u.m) || (filter === 'warn' && r.dataset.w);
     if (q && !u.t.includes(q)) ok = false;
-    r.classList.toggle('hide', !ok);
+    r.classList.toggle('hide', !ok); if (ok) shown++;
   });
+  let fe = $('fEmpty');
+  if (!shown && subs.length) {
+    if (!fe) { fe = document.createElement('div'); fe.id = 'fEmpty'; $('list').after(fe); }
+    fe.innerHTML = (q ? `找不到含「${esc(q)}」的字幕` : filter === 'mark' ? '還沒有標記的字幕。選中一條按 M 或點旗子就能標記。' : '沒有需要提醒的字幕') + '<br><button id="fShowAll">看全部字幕</button>';
+    fe.hidden = false; $('list').hidden = true;
+    $('fShowAll').onclick = () => { $('q').value = ''; filter = 'all'; applyFilter(); };
+  } else { if (fe) fe.hidden = true; $('list').hidden = false; }
   ['fAll', 'fMark', 'fWarn'].forEach(id => $(id).classList.toggle('on', ({ fAll: 'all', fMark: 'mark', fWarn: 'warn' })[id] === filter));
 }
+$('tlToggle').onclick = () => setTl(!document.body.classList.contains('tlHidden'));
+try { setTl(localStorage.getItem(TLKEY) === '1'); } catch (e) {}
 $('fAll').onclick = () => { filter = 'all'; applyFilter(); };
 $('fMark').onclick = () => { filter = filter === 'mark' ? 'all' : 'mark'; applyFilter(); };
 $('fWarn').onclick = () => { filter = filter === 'warn' ? 'all' : 'warn'; applyFilter(); };
@@ -564,7 +589,8 @@ document.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => shift(+b.d
 $('undo').onclick = undo; $('redo').onclick = redo;
 $('add').onclick = () => { if (locked) return need(); push(); const p = subs[sel], s = p ? p.e + 0.1 : now();
   subs.splice(p ? sel + 1 : 0, 0, { s, e: s + 2, t: '新字幕' }); sel = p ? sel + 1 : 0; resort(sel); rowEl(sel)?.querySelector('textarea').select(); };
-$('del').onclick = () => { if (!need()) return; push(); subs.splice(sel, 1); fix(); all(); toast('已刪除，按復原可以救回'); };
+function delSel() { if (!need()) return; push(); subs.splice(sel, 1); fix(); all(); toast(`已刪除第 ${sel + 1} 條，按 Ctrl+Z 可以救回`); }
+$('del').onclick = delSel;
 $('merge').onclick = () => { if (!need()) return; const u = subs[sel], nx = subs[sel + 1]; if (!nx) { toast('後面沒有字幕可以合併'); return; }
   push(); u.e = nx.e; u.t = u.t + nx.t; u.m = u.m || nx.m; subs.splice(sel + 1, 1); all(); flash(sel); };
 function splitAtCursor(ta) {
@@ -695,7 +721,7 @@ addEventListener('keydown', e => {
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
   if (mod || e.altKey) return;
-  const act = { ' ': toggle, a: setS, s: setE, d: fill, m: () => toggleMark(), n: () => nextMark(e.shiftKey ? -1 : 1),
+  const act = { ' ': toggle, a: setS, s: setE, d: fill, m: () => toggleMark(), delete: delSel, n: () => nextMark(e.shiftKey ? -1 : 1),
     arrowleft: () => seek(now() - 1), arrowright: () => seek(now() + 1),
     arrowup: () => { if (subs.length) { pick(sel - 1); seek(subs[sel].s); } }, arrowdown: () => { if (subs.length) { pick(sel + 1); seek(subs[sel].s); } } }[k];
   if (act) { e.preventDefault(); act(); }
