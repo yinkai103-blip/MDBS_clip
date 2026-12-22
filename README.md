@@ -9,7 +9,8 @@
 | 你的電腦 | 下載 | 怎麼裝 |
 | --- | --- | --- |
 | Windows | `SubtitleStudio-Setup.exe` | 雙擊安裝，不需要系統管理員權限。桌面會出現「字幕工作室」和「字幕工作室資料夾」 |
-| Mac（Apple 晶片） | `SubtitleStudio-mac.dmg` | 打開後把「字幕工作室」拖到「應用程式」；第一次要按右鍵 →「打開」 |
+| Mac（Apple 晶片，M1 以後） | `SubtitleStudio-mac.dmg` |
+| Mac（Intel） | `SubtitleStudio-mac-intel.dmg` | 同上 | 打開後把「字幕工作室」拖到「應用程式」；第一次要按右鍵 →「打開」 |
 | 其他／免安裝 | `subtitle-studio.zip` | 解壓後看「先看我.txt」（要先裝 Python，之後每次啟動自動更新） |
 
 安裝版的檔案都在「文件／字幕工作室」：

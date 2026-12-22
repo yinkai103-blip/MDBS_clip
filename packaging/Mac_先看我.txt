@@ -14,4 +14,4 @@
 - 輸出：產出的字幕檔和影片
 
 關掉瀏覽器分頁 20 分鐘後，字幕工作室會自動結束。
-只支援 Apple 晶片（M1 以後）的 Mac；Intel Mac 請改用 subtitle-studio.zip 免安裝版。
+Apple 晶片（M1 以後）請下載 SubtitleStudio-mac.dmg；Intel Mac 請下載 SubtitleStudio-mac-intel.dmg。

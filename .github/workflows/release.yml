@@ -9,6 +9,11 @@ on:
     branches: [main]
     paths: [manifest.json]
   workflow_dispatch:
+    inputs:
+      only_mac:
+        description: 只重新打包 Mac 版
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
@@ -32,7 +37,8 @@ jobs:
 
           **下載哪一個？**
           - Windows：SubtitleStudio-Setup.exe（安裝檔）
-          - Mac（Apple 晶片）：SubtitleStudio-mac.dmg
+          - Mac（Apple 晶片，M1 以後）：SubtitleStudio-mac.dmg
+          - Mac（Intel）：SubtitleStudio-mac-intel.dmg
           - 其他／想用免安裝版：subtitle-studio.zip"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/subtitle-studio.zip --clobber
@@ -42,8 +48,7 @@ jobs:
 
   windows:
     needs: release
-    strategy:
-      fail-fast: false
+    if: ${{ !inputs.only_mac }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -75,7 +80,16 @@ jobs:
 
   mac:
     needs: release
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest          # Apple 晶片（M1 以後）
+            dmg: SubtitleStudio-mac.dmg
+          - os: macos-15-intel        # Intel Mac
+            dmg: SubtitleStudio-mac-intel.dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -91,8 +105,8 @@ jobs:
         run: |
           mkdir -p dmg && cp -R "dist/字幕工作室.app" dmg/ && ln -s /Applications dmg/Applications
           cp packaging/Mac_先看我.txt dmg/
-          hdiutil create -volname "字幕工作室" -srcfolder dmg -ov -format UDZO dist/SubtitleStudio-mac.dmg
+          hdiutil create -volname "字幕工作室" -srcfolder dmg -ov -format UDZO dist/${{ matrix.dmg }}
       - name: 上傳
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ needs.release.outputs.tag }}" dist/SubtitleStudio-mac.dmg --clobber
+        run: gh release upload "${{ needs.release.outputs.tag }}" dist/${{ matrix.dmg }} --clobber
