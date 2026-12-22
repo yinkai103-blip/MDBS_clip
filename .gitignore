@@ -1,3 +1,6 @@
 .venv/
 __pycache__/
 *_自動字幕.srt
+work/
+輸出/
+tools/fonts/

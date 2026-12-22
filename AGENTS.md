@@ -10,8 +10,10 @@
 | `data/asr_fixes.csv` | ASR 同音錯字正則表 | 節目, 尋找（Regex）, 取代為, 處理方式(auto/confirm), 說明 |
 | `tools/check_subs.py` | SRT 掃描與自動修正 | `python3 tools/check_subs.py 字幕.srt --show 節目 [--fix 輸出.srt]` |
 | `docs/SOP_校對規則.md` | 校對流程與 LLM Prompt | — |
-| `tools/auto_subtitle.py` | 自動上字幕：Whisper 辨識影片→繁體 SRT，先餵節目專有名詞，再套 auto 錯字規則 | 一般人用根目錄的 `自動上字幕_Windows.bat`／`自動上字幕_Mac.command` |
-| `tools/subtitle_editor.html` | 字幕時間軸小幫手：載入影片＋SRT、調整出現時機、存成 SRT | 雙擊用瀏覽器開啟，不用安裝 |
+| `tools/auto_subtitle.py` | 自動上字幕：Whisper 辨識影片→繁體 SRT，先餵節目專有名詞，再套 auto 錯字規則 | 命令列版；一般人用下面的字幕工作室 |
+| `tools/studio.py` | 字幕工作室（本機伺服器）：上傳影片、產生字幕、輸出 SRT 與燒好字幕的 MP4 | 一般人雙擊根目錄 `字幕工作室_Windows.bat`／`字幕工作室_Mac.command` |
+| `tools/subtitle_editor.html` | 字幕工作室介面；單獨開啟時是網頁版（只能修改與輸出 SRT） | 由 studio.py 提供，也可雙擊開啟 |
+| `docs/使用說明.md` | 給一般使用者的操作說明（含截圖） | — |
 
 ## 任務：字幕專有名詞增加歸檔
 1. 新增專有名詞時，寫進 `glossary.csv`，填「適用節目」（全頻道寫「共通」，否則寫節目全名，與 `programs.csv` 一致）。

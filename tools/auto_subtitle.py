@@ -131,6 +131,38 @@ def write_srt(subs, path):
             f.write(f"{i}\n{srt_time(s)} --> {srt_time(e)}\n{t}\n\n")
 
 
+_models = {}
+
+
+def transcribe(video, show=None, model_name="large-v3-turbo", lang="zh", progress=None):
+    """辨識影片，回傳 [[開始秒, 結束秒, 文字], ...]。progress(stage, pct, msg) 會被呼叫回報進度。"""
+    progress = progress or (lambda *a: None)
+    from faster_whisper import WhisperModel
+    import opencc
+    conv = opencc.OpenCC("s2twp").convert
+    try:
+        import ctranslate2
+        device = "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
+    except Exception:
+        device = "cpu"
+    if model_name not in _models:
+        progress("model", 0, f"載入語音模型 {model_name}（{'顯示卡' if device == 'cuda' else 'CPU'}），第一次要先下載，請稍候…")
+        _models[model_name] = WhisperModel(model_name, device=device,
+                                           compute_type="float16" if device == "cuda" else "int8")
+    segments, info = _models[model_name].transcribe(
+        str(video), language=lang, initial_prompt=build_prompt(show),
+        word_timestamps=True, vad_filter=True, condition_on_previous_text=False)
+    total, t0, words = info.duration or 1, time.time(), []
+    for seg in segments:
+        words += [(w.start, w.end, w.word) for w in (seg.words or [])] or [(seg.start, seg.end, seg.text)]
+        pct = min(100, seg.end / total * 100)
+        used = int(time.time() - t0)
+        left = int(used / pct * (100 - pct)) if pct > 1 else 0
+        progress("transcribe", pct, f"辨識中 {pct:.0f}%　已用 {used // 60} 分 {used % 60} 秒" + (f"，約剩 {left // 60} 分" if left else ""))
+    progress("done", 100, "辨識完成")
+    return finish(to_lines(words), load_rules(show), conv)
+
+
 def main():
     shows = [r["節目"] for r in read_csv("programs.csv")]
     ap = argparse.ArgumentParser(description="從影片自動產生繁體中文 SRT")
@@ -147,29 +179,11 @@ def main():
         sys.exit(f"找不到影片：{video}")
     out = pathlib.Path(a.out) if a.out else video.with_name(video.stem + "_自動字幕.srt")
 
-    from faster_whisper import WhisperModel
-    import opencc
-    conv = opencc.OpenCC("s2twp").convert
+    def show_progress(stage, pct, msg):
+        print(f"\r{msg}", end="" if stage == "transcribe" else "\n", flush=True)
 
-    try:
-        import ctranslate2
-        device = "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
-    except Exception:
-        device = "cpu"
-    print(f"載入模型 {a.model}（{'顯示卡' if device == 'cuda' else 'CPU'}）。第一次會先下載模型，請稍候…")
-    model = WhisperModel(a.model, device=device, compute_type="float16" if device == "cuda" else "int8")
-
-    segments, info = model.transcribe(
-        str(video), language=a.lang, initial_prompt=build_prompt(a.show),
-        word_timestamps=True, vad_filter=True, condition_on_previous_text=False)
-    total, t0, words = info.duration or 1, time.time(), []
-    for seg in segments:
-        words += [(w.start, w.end, w.word) for w in (seg.words or [])] or [(seg.start, seg.end, seg.text)]
-        pct = min(100, seg.end / total * 100)
-        print(f"\r辨識中 {pct:5.1f}%  已用 {int(time.time() - t0)} 秒", end="", flush=True)
+    subs = transcribe(video, a.show, a.model, a.lang, show_progress)
     print()
-
-    subs = finish(to_lines(words), load_rules(a.show), conv)
     write_srt(subs, out)
     print(f"完成：{out}（{len(subs)} 條）\n")
 
