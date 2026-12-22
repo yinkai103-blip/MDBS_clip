@@ -1,0 +1,35 @@
+{
+ "version": "2026.12.22.2",
+ "notes": [
+  "第一版：自動產生字幕、邊看邊修、輸出 SRT 與影片＋字幕"
+ ],
+ "requirements": [
+  "faster-whisper",
+  "opencc-python-reimplemented",
+  "av<16",
+  "imageio-ffmpeg"
+ ],
+ "files": {
+  "先看我.txt": "10b335ed242bb0f4ce928ad7d4a4f4a48b8b7d6b500ec6959bc46d6d29a8a49a",
+  "tools/auto_subtitle.py": "fb5740ca8bd7e1d91676b991521d17b286a815f9983f8a8fd0640fd53c3c24a9",
+  "tools/build_share.py": "7cdac86bdcac3be58cf875bacdad3a6b9cde39d52983b9c6f1f04b57e37f7c1c",
+  "tools/check_subs.py": "43d57b7d864c309f72f26239f630e464066417ca67a6932dff4d80dd6a5ddadd",
+  "tools/make_manifest.py": "6c685ec55e87ae04cf285f2e5f4bdf5aec6a2a4ec2b8984ef7019fa878341401",
+  "tools/studio.py": "773156af74570e079d4fee8fabf121c8689993856544b82efa6642beedc5aa3d",
+  "tools/updater.py": "6065fa786b07c33ee2759cd7bce21ed31dd86329eddb7a960506e5a71bc2331c",
+  "tools/subtitle_editor.html": "64b116df1ad3debb4b7d6cc1910ca92704ff05ed67354c50fd29f8c409079f8e",
+  "data/asr_fixes.csv": "774f8288b5281883a402c7d416a0fd23e16175f5d7d2d0bbdefd59815184465c",
+  "data/glossary.csv": "096969d67da318cf93f06a6fc90c7f3275ad76fbb6ee10b422acebdd7cd86581",
+  "data/programs.csv": "3024f4ab609df4d795830093d976db236bc87c5ed1af6dadcf57c9e3db39475d",
+  "docs/SOP_校對規則.md": "7aa30406b3ad359ffd950b1839d400abfb9706b2de54b705653f66c1926e318d",
+  "docs/使用說明.md": "f5a59d5d6f683fe00416de42b96bbb11542c784a8750bbcf2cd0a622100791e5",
+  "docs/img/01_開始.jpg": "738e37d7bd2b8bcbb7473099f1e77bf687f60a3b1b2993ce9dd9b96b4439eb2a",
+  "docs/img/02_選好影片.jpg": "308d9f35cd8566ef7477e477b9f3d839766e51e29d99057539591fdd1cc8f4b9",
+  "docs/img/03_產生字幕中.jpg": "9030838e5cd31d1f23a026e9cb01688dfc1b8b0bd3faf358d1c0dadb02f2c697",
+  "docs/img/04_邊看邊修.jpg": "1616d35567a9b2d6e05f4fb1d18955cb4b71f9aa398c71ecc8206777581ab1ec",
+  "docs/img/05_拖動吸附.jpg": "18626b4102386e58e5f041b32f0124a35ffc09db212b7446bca1a4d6cbf796fd",
+  "docs/img/06_只改字.jpg": "c183650af7fc67ab87967b5021b41f5af3150e274b7b4e79c6085a4ae3042f17",
+  "docs/img/07_輸出.jpg": "eebddc3c83ec1b4f54632ced992f1c5aaddcf1f3b2ec73b724402d6d8dc117e0",
+  "docs/img/08_輸出完成.jpg": "be9e23327ff1566b0d2d0beebdf5ea03e7db28ea645b9faaa0466bb5541b3818"
+ }
+}

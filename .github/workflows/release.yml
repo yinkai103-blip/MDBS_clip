@@ -1,0 +1,29 @@
+# manifest.json 版本號變了，就自動打包分享版並建立 GitHub Release。
+# 新使用者固定用這個網址下載最新版：
+#   https://github.com/<帳號>/<repo>/releases/latest/download/subtitle-studio.zip
+name: 打包分享版
+on:
+  push:
+    branches: [main]
+    paths: [manifest.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 打包
+        run: python3 tools/build_share.py
+      - name: 建立 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(python3 -c "import json;print(json.load(open('manifest.json',encoding='utf-8'))['version'])")
+          NOTES=$(python3 -c "import json;print('\n'.join('- '+n for n in json.load(open('manifest.json',encoding='utf-8')).get('notes',[])) or '更新')")
+          if gh release view "v$V" >/dev/null 2>&1; then
+            gh release upload "v$V" dist/subtitle-studio.zip --clobber
+          else
+            gh release create "v$V" dist/subtitle-studio.zip --title "字幕工作室 $V" --notes "$NOTES"
+          fi
