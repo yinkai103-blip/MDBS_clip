@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#fff,#1e2023);--ink:light-dark(#0b0b0c,#eceef0);--mute:light-dark(#5d6168,#9aa0a8);--line:light-dark(#cfd2d6,#33363b);--acc:#ff4f00;--accInk:#fff;--blk:light-dark(#2b2e33,#4a4f57);--blkOn:#ff4f00}
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#fff,#1e2023);--ink:light-dark(#0b0b0c,#eceef0);--mute:light-dark(#5d6168,#9aa0a8);--line:light-dark(#cfd2d6,#33363b);--acc:#ff4f00;--accInk:#fff;--blk:light-dark(#2b2e33,#4a4f57);--blkOn:#ff4f00;--sel:light-dark(#6d3fe0,#9b6bff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -35,9 +35,9 @@ video{width:100%;height:100%;object-fit:contain;display:none}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .big button{min-height:52px;font-size:17px}
 #shift{font-size:14px;color:var(--mute)}
-#target{border:2px solid var(--acc);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:var(--panel)}
+#target{border:2px solid var(--sel);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:var(--panel)}
 #tgtInfo{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#tgtInfo b{color:var(--acc)}#tgtTime{color:var(--mute);font-variant-numeric:tabular-nums;margin-left:6px}
+#tgtInfo b{color:var(--sel)}#tgtTime{color:var(--mute);font-variant-numeric:tabular-nums;margin-left:6px}
 #how{font-size:13px;color:var(--mute)}
 .flash{animation:fl .6s}@keyframes fl{0%{background:var(--acc);color:#fff}}
 @media(prefers-reduced-motion:reduce){.flash{animation:none}}
@@ -47,7 +47,7 @@ video{width:100%;height:100%;object-fit:contain;display:none}
 #list{overflow-y:auto;flex:1}
 .it{display:grid;grid-template-columns:2.4em minmax(0,1fr);gap:4px 8px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
 .it.on{background:light-dark(#fff1ea,#2c1d15);box-shadow:inset 4px 0 0 var(--acc)}
-.it.sel{outline:2px solid var(--acc);outline-offset:-2px}
+.it.sel{outline:3px solid var(--sel);outline-offset:-3px}
 .n{color:var(--mute);font-size:13px;padding-top:9px;font-variant-numeric:tabular-nums}
 .tm{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
 .tm input{width:8.2em;font:15px Geist,monospace;font-variant-numeric:tabular-nums;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
@@ -63,7 +63,9 @@ video{width:100%;height:100%;object-fit:contain;display:none}
 #ruler{position:absolute;left:0;top:0;height:24px;pointer-events:none}
 .b{position:absolute;top:34px;height:62px;background:var(--blk);color:#fff;border-radius:6px;font-size:13px;line-height:1.3;padding:5px 10px;overflow:hidden;cursor:grab;user-select:none;touch-action:none;white-space:nowrap;text-overflow:ellipsis}
 .b.on{background:var(--blkOn)}
-.b.sel{box-shadow:0 0 0 2px var(--ink)}
+.b.sel{background:var(--sel)}
+.b.on.sel{background:var(--blkOn);box-shadow:0 0 0 3px var(--sel)}
+.b.gap{position:absolute;top:34px;height:62px;background:repeating-linear-gradient(45deg,#f5c40055 0 6px,transparent 6px 12px);border:1px dashed #f5c400;pointer-events:none}
 .b::before,.b::after{content:"";position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;background:#ffffff40}
 .b::before{left:0;border-radius:6px 0 0 6px}.b::after{right:0;border-radius:0 6px 6px 0}
 #head{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);pointer-events:none;z-index:2}
@@ -88,7 +90,7 @@ dialog textarea{width:100%;height:40vh;font:13px Geist,monospace}
  <button id="save" class="pri">存成 SRT</button>
  <button id="copy">複製 SRT</button>
 </header>
-<div id="steps"><span><b>1</b> 開啟影片和 SRT（可以直接拖進來）</span><span><b>2</b> 播放，聽到這句開始時按 <kbd>A</kbd>、結束時按 <kbd>S</kbd></span><span><b>3</b> 或在下方時間軸拖動字幕塊</span><span><b>4</b> 存成 SRT</span></div>
+<div id="steps"><span><b>1</b> 開啟影片和 SRT（可以直接拖進來）</span><span><b>2</b> 播放，這句開頭按 <kbd>A</kbd> 左切、說完按 <kbd>S</kbd> 右切</span><span><b>3</b> 或在下方時間軸拖動字幕塊</span><span><b>4</b> 存成 SRT</span></div>
 <main>
  <section id="stage">
   <div id="screen"><video id="vid" playsinline></video><div id="noVid">還沒有影片。<br>按「開啟影片／字幕」，或把影片和 SRT 一起拖進來。<span id="sampleNote"><br>右邊是範例字幕，可以先練習操作。</span></div><div id="cap"></div></div>
@@ -104,7 +106,7 @@ dialog textarea{width:100%;height:40vh;font:13px Geist,monospace}
     <button id="setE"><span>到這裡結束</span> <kbd>S</kbd></button>
     <button id="chain"><span>結束，下一條接著開始</span> <kbd>D</kbd></button>
    </div>
-   <div id="how">做法：先在右邊點要調的那一條（橘框），播放影片，聽到這句開頭按 A、說完按 S。要一路往下對，就每句說完按 D。</div>
+   <div id="how">紫色是選中要調的字幕，橘色是現在正在播的字幕。播放影片，這句開頭按 A（左切）、說完按 S（右切）；中間有空隙不想留，按 D 把選中這條往右補滿到下一條。</div>
   </div>
   <div class="row" id="shift">整片字幕
    <button data-sh="-1">提早 1 秒</button><button data-sh="-0.1">提早 0.1 秒</button><button data-sh="0.1">延後 0.1 秒</button><button data-sh="1">延後 1 秒</button>
@@ -121,7 +123,7 @@ dialog textarea{width:100%;height:40vh;font:13px Geist,monospace}
 <section id="tl">
  <div id="tlbar"><span>時間軸：拖中間移動，拖兩側邊緣改長短，點空白處跳到那裡</span><label>縮放 <input type="range" id="zoom" min="20" max="300" value="90"></label></div>
  <div id="track"><div id="inner"><canvas id="ruler"></canvas><div id="blocks"></div><div id="head"></div></div></div>
- <div id="help"><span><kbd>空白鍵</kbd> 播放／暫停</span><span><kbd>←</kbd><kbd>→</kbd> 倒退／前進 1 秒</span><span><kbd>↑</kbd><kbd>↓</kbd> 上／下一條</span><span><kbd>A</kbd> 開始 <kbd>S</kbd> 結束 <kbd>D</kbd> 接下一條</span><span>字幕文字裡按 <kbd>Enter</kbd> 從游標處切開，<kbd>Shift</kbd>+<kbd>Enter</kbd> 換行</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原</span><span>每次修改都會自動暫存在這台電腦的瀏覽器</span></div>
+ <div id="help"><span><kbd>空白鍵</kbd> 播放／暫停</span><span><kbd>←</kbd><kbd>→</kbd> 倒退／前進 1 秒</span><span><kbd>↑</kbd><kbd>↓</kbd> 上／下一條</span><span><kbd>A</kbd> 左切 <kbd>S</kbd> 右切 <kbd>D</kbd> 往右補滿</span><span>字幕文字裡按 <kbd>Enter</kbd> 從游標處切開，<kbd>Shift</kbd>+<kbd>Enter</kbd> 換行</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原</span><span>每次修改都會自動暫存在這台電腦的瀏覽器</span></div>
 </section>
 <div id="toast"></div>
 <div id="drop">放開就會載入</div>
@@ -261,9 +263,17 @@ function target() {
   $('tgtNo').textContent = has ? `第 ${n} 條` : '沒有字幕';
   $('tgtTxt').textContent = has ? u.t.replace(/\n/g, ' ') : '';
   $('tgtTime').textContent = has ? `${fmt(u.s)} → ${fmt(u.e)}` : '';
-  $('setS').firstChild.textContent = `第 ${n} 條從這裡開始`;
-  $('setE').firstChild.textContent = `第 ${n} 條到這裡結束`;
-  $('chain').firstChild.textContent = subs[sel + 1] ? `第 ${n} 條結束，第 ${n + 1} 條接著開始` : `第 ${n} 條到這裡結束`;
+  $('setS').firstChild.textContent = `左切（第 ${n} 條從這裡開始）`;
+  $('setE').firstChild.textContent = `右切（第 ${n} 條到這裡結束）`;
+  $('chain').firstChild.textContent = `往右補滿（第 ${n} 條延到下一條）`;
+  showGap();
+}
+function showGap() {
+  blocksEl.querySelector('.gap')?.remove();
+  const u = subs[sel], nx = subs[sel + 1];
+  if (!u || !nx || nx.s - u.e < 0.05) return;
+  const g = document.createElement('div'); g.className = 'b gap';
+  g.style.left = u.e * pps + 'px'; g.style.width = (nx.s - u.e) * pps + 'px'; blocksEl.appendChild(g);
 }
 function flash(i) { for (const el of [rowEl(i), blocksEl.children[i]]) if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } }
 
@@ -310,6 +320,7 @@ blocksEl.addEventListener('pointermove', e => {
   else if (drag.mode === 's') u.s = Math.min(Math.max(0, drag.s + d), u.e - 0.1);
   else u.e = Math.max(drag.e + d, u.s + 0.1);
   placeBlock(drag.i); rowTimes(drag.i); $('cap').textContent = u.t;
+  showGap();
 });
 blocksEl.addEventListener('pointerup', () => {
   if (!drag) return;
@@ -329,11 +340,12 @@ function need() { if (!subs.length) { toast('還沒有字幕'); return false; } 
 function setS() { if (!need()) return; push(); const u = subs[sel]; u.s = now(); if (u.e <= u.s) u.e = u.s + 2; resort(sel); flash(sel); toast(`第 ${sel + 1} 條開始設為 ${fmt(u.s)}`); }
 function setE() { if (!need()) return; push(); const u = subs[sel]; u.e = Math.max(now(), u.s + 0.1); resort(sel); flash(sel); toast(`第 ${sel + 1} 條結束設為 ${fmt(u.e)}`); }
 function chain() {
-  if (!need()) return; push(); const t = now(), u = subs[sel];
-  u.e = Math.max(t, u.s + 0.1);
-  const nx = subs[sel + 1]; if (nx) { nx.s = u.e; if (nx.e <= nx.s) nx.e = nx.s + 2; }
-  sel = Math.min(sel + 1, subs.length - 1); store(); renderList(); renderBlocks(); pick(sel); flash(sel);
-  toast(nx ? `接到第 ${sel + 1} 條` : '已經是最後一條');
+  if (!need()) return; const u = subs[sel], nx = subs[sel + 1];
+  if (!nx) { toast('這是最後一條，後面沒有字幕可以補滿'); return; }
+  if (Math.abs(nx.s - u.e) < 0.001) { toast(`第 ${sel + 1} 條已經接到下一條了`); return; }
+  push(); const was = u.e; u.e = nx.s;
+  store(); renderList(); renderBlocks(); pick(sel); flash(sel);
+  toast(`第 ${sel + 1} 條結束 ${fmt(was)} → ${fmt(u.e)}（補滿到第 ${sel + 2} 條）`);
 }
 function shift(d) {
   if (!need()) return; push();
