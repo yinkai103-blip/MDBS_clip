@@ -35,3 +35,11 @@ python3 -c "import csv,re;[re.compile(r['尋找（Regex）']) for r in csv.DictR
 python3 tools/check_subs.py <測試.srt> --show 明燈奇案
 ```
 確認每條新正則不會誤傷正常句子（寫一兩句含正確用語的測試字幕跑過）。
+
+## 發新版（使用者會自動更新）
+1. 改好檔案、驗證過。
+2. `python3 tools/make_manifest.py "這次改了什麼"`：重算 `manifest.json`（版本號＋SHA-256）。沒有跑這步，使用者不會收到更新。
+3. commit 並 push 到 main。使用者下次雙擊啟動檔時，`tools/updater.py` 會從 `tools/update_config.json` 指定的 repo 下載有變的檔案。
+4. GitHub Actions 會自動打包 `subtitle-studio.zip` 並建立 Release，給新使用者下載。
+- 啟動檔（.bat / .command）不在自動更新範圍；要改它們，請使用者重新下載整包。
+- 新增 Python 套件：改 `tools/make_manifest.py` 的 `REQUIREMENTS`，updater 會自動補裝。

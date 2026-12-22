@@ -12,10 +12,6 @@ if not exist ".venv\Scripts\python.exe" (
   echo 第一次使用，建立執行環境…
   %PY% -m venv .venv || (pause & exit /b 1)
 )
-if not exist ".venv\ok-v2" (
-  echo 安裝需要的套件，第一次約需幾分鐘…
-  ".venv\Scripts\python.exe" -m pip install -q faster-whisper opencc-python-reimplemented "av<16" imageio-ffmpeg || (pause & exit /b 1)
-  echo ok> ".venv\ok-v2"
-)
+".venv\Scripts\python.exe" tools\updater.py || (pause & exit /b 1)
 ".venv\Scripts\python.exe" tools\studio.py
 pause

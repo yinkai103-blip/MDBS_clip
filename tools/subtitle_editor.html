@@ -764,7 +764,7 @@ async function start(d) {
   if (location.protocol.startsWith('http') && !window.claude) {
     try { const r = await fetch('/api/info'); if (r.ok) { const j = await r.json(); if (j.mode === 'studio') studio = j; } } catch (e) {}
   }
-  $('mode').textContent = studio ? '本機版' : '網頁版';
+  $('mode').textContent = studio ? '本機版' + (studio.version ? ' ' + studio.version : '') : '網頁版';
   $('genBox').hidden = !studio; $('offTip').hidden = !!studio; $('st2t').textContent = studio ? '產生字幕' : '載入字幕';
   if (studio) {
     $('show').innerHTML = studio.shows.map(s => `<option>${esc(s)}</option>`).join('');

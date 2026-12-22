@@ -4,3 +4,6 @@ __pycache__/
 work/
 輸出/
 tools/fonts/
+dist/
+備份/
+update_*/

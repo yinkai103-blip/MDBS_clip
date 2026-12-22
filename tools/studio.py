@@ -23,6 +23,11 @@ SIZES = {"小": 16, "中": 20, "大": 24}
 sys.path.insert(0, str(TOOLS))
 import auto_subtitle as A  # noqa: E402
 
+try:
+    VERSION = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))["version"]
+except Exception:
+    VERSION = ""
+
 jobs, jobs_lock = {}, threading.Lock()
 
 
@@ -211,7 +216,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send_file(TOOLS / "subtitle_editor.html")
             if p == "/api/info":
                 shows = [r["節目"] for r in A.read_csv("programs.csv")]
-                return self.send_json({"mode": "studio", "shows": shows, "models": list(MODELS), "sizes": list(SIZES)})
+                return self.send_json({"mode": "studio", "version": VERSION, "shows": shows, "models": list(MODELS), "sizes": list(SIZES)})
             if p == "/api/job":
                 job = jobs.get(q.get("id", [""])[0])
                 return self.send_json(job or {"state": "error", "msg": "找不到工作"})
