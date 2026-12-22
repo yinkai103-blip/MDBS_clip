@@ -7,7 +7,7 @@
 沒有網路、還沒設定 GitHub 位置、或任何一步出錯時，都直接用現有版本，不會擋住啟動。
 只用 Python 標準函式庫，所以在套件裝好之前也能執行。
 """
-import hashlib, json, os, re, ssl, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+import hashlib, json, os, re, ssl, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -45,8 +45,15 @@ def ctx():
 
 def get(url, timeout=15):
     req = urllib.request.Request(url, headers={"User-Agent": "subtitle-studio-updater", "Cache-Control": "no-cache"})
-    with urllib.request.urlopen(req, timeout=timeout, context=ctx()) as r:
-        return r.read()
+    for c in (ssl.create_default_context(), ctx()):     # 先用系統憑證，不行再用 certifi
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=c) as r:
+                return r.read()
+        except urllib.error.URLError as e:
+            if "CERTIFICATE" not in str(e):
+                raise
+            err = e
+    raise err
 
 
 def base_url():

@@ -17,7 +17,9 @@ def opt(name): return args[args.index(name)+1] if name in args else None
 src, show, out = pathlib.Path(args[0]), opt("--show"), opt("--fix")
 
 here = pathlib.Path(__file__).parent
-rules = [r for r in csv.DictReader(open(here.parent/"data"/"asr_fixes.csv", encoding="utf-8-sig"))
+sys.path.insert(0, str(here.resolve()))
+import paths  # noqa: E402
+rules = [r for r in csv.DictReader(open(paths.DATA/"asr_fixes.csv", encoding="utf-8-sig"))
          if r["節目"] == "共通" or r["節目"] == show]
 for r in rules: r["re"] = re.compile(r["尋找（Regex）"])
 

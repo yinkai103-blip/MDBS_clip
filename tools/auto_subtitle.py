@@ -16,6 +16,8 @@
 import argparse, csv, pathlib, re, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import paths  # noqa: E402
 MAX_CHARS, MIN_SEC, GAP_SPLIT = 15, 0.8, 0.6
 END_PUNCT = "。！？!?；;"
 SOFT_PUNCT = "，,、：:"
@@ -23,7 +25,7 @@ ALL_PUNCT = END_PUNCT + SOFT_PUNCT + "…．.「」『』\"'"
 
 
 def read_csv(name):
-    return list(csv.DictReader(open(ROOT / "data" / name, encoding="utf-8-sig")))
+    return list(csv.DictReader(open(paths.DATA / name, encoding="utf-8-sig")))
 
 
 def build_prompt(show):

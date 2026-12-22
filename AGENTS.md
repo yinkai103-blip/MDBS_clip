@@ -40,6 +40,7 @@ python3 tools/check_subs.py <測試.srt> --show 明燈奇案
 1. 改好檔案、驗證過。
 2. `python3 tools/make_manifest.py "這次改了什麼"`：重算 `manifest.json`（版本號＋SHA-256）。沒有跑這步，使用者不會收到更新。
 3. commit 並 push 到 main。使用者下次雙擊啟動檔時，`tools/updater.py` 會從 `tools/update_config.json` 指定的 repo 下載有變的檔案。
-4. GitHub Actions 會自動打包 `subtitle-studio.zip` 並建立 Release，給新使用者下載。
+4. GitHub Actions 會自動建立 Release：`subtitle-studio.zip`（免安裝版）、`SubtitleStudio-Setup.exe`（Windows，PyInstaller＋Inno Setup，見 `packaging/`）、`SubtitleStudio-mac.dmg`（Apple 晶片）。打包時會跑 `--selftest`。
+- 安裝版的資料位置由 `tools/paths.py` 決定：專有名詞在「文件/字幕工作室/專有名詞」、輸出在「文件/字幕工作室/輸出」。安裝版不會自己換檔案，只在畫面上提示有新版。
 - 啟動檔（.bat / .command）不在自動更新範圍；要改它們，請使用者重新下載整包。
 - 新增 Python 套件：改 `tools/make_manifest.py` 的 `REQUIREMENTS`，updater 會自動補裝。

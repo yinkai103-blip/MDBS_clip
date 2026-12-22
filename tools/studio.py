@@ -6,37 +6,86 @@
 所有檔案都留在這台電腦：影片暫存在 work/，輸出放在 輸出/。
 """
 import argparse, json, mimetypes, os, re, shutil, subprocess, sys, threading, time, traceback
-import urllib.parse, urllib.request, uuid, webbrowser
+import urllib.error, urllib.parse, urllib.request, uuid, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
-ROOT = TOOLS.parent
-WORK = ROOT / "work"
-OUT = ROOT / "輸出"
-FONTS = TOOLS / "fonts"
+sys.path.insert(0, str(TOOLS))
+import paths  # noqa: E402
+
+if sys.stdout is None or sys.stderr is None:     # Mac 的 .app 沒有終端機視窗：訊息寫進記錄檔
+    paths.CACHE.mkdir(parents=True, exist_ok=True)
+    sys.stdout = sys.stderr = open(paths.CACHE / "studio.log", "a", encoding="utf-8", buffering=1)
+
+ROOT = paths.APP
+WORK, OUT, FONTS, DATA = paths.WORK, paths.OUT, paths.FONTS, paths.DATA
 FONT_FILE = FONTS / "NotoSansTC.ttf"
 FONT_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanstc/NotoSansTC%5Bwght%5D.ttf"
 MODELS = {"準確（較慢）": "large-v3-turbo", "快速（較不準）": "small"}
 SIZES = {"小": 16, "中": 20, "大": 24}
 
-sys.path.insert(0, str(TOOLS))
 import auto_subtitle as A  # noqa: E402
 
 try:
     VERSION = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))["version"]
 except Exception:
     VERSION = ""
+UPDATE = {}            # 安裝版：GitHub 上有新版時，{"version", "url"}
+last_ping = [time.time()]
+
+
+def ssl_contexts():
+    """先用系統的憑證；Mac 上打包的版本可能沒有，再用 certifi 附的。"""
+    import ssl
+    yield ssl.create_default_context()
+    try:
+        import certifi
+        yield ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        pass
+
+
+def check_update():
+    """安裝版不能自己換檔案，只檢查 GitHub 有沒有新版，有的話在畫面上提示下載。"""
+    try:
+        cfg = json.loads((ROOT / "tools" / "update_config.json").read_text(encoding="utf-8"))
+        repo = cfg.get("repo") or ""
+        if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+            return
+        req = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest",
+                                     headers={"User-Agent": "subtitle-studio", "Accept": "application/vnd.github+json"})
+        rel = None
+        for ctx in ssl_contexts():
+            try:
+                with urllib.request.urlopen(req, timeout=10, context=ctx) as r:
+                    rel = json.load(r)
+                break
+            except urllib.error.URLError as e:
+                if "CERTIFICATE" not in str(e):
+                    raise
+        if rel is None:
+            return
+        latest = rel.get("tag_name", "").lstrip("v")
+        num = lambda v: tuple(int(x) for x in re.findall(r"\d+", v))
+        if latest and num(latest) > num(VERSION):
+            UPDATE.update(version=latest, url=rel.get("html_url") or f"https://github.com/{repo}/releases/latest")
+    except Exception as e:
+        print(f"（檢查新版失敗：{type(e).__name__}）")
 
 jobs, jobs_lock = {}, threading.Lock()
 
 
 def ffmpeg():
-    exe = shutil.which("ffmpeg")
-    if exe:
-        return exe
-    import imageio_ffmpeg
-    return imageio_ffmpeg.get_ffmpeg_exe()
+    """優先用隨附的 ffmpeg（一定有 libass 能燒字幕），沒有才用系統裝的。"""
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        exe = shutil.which("ffmpeg")
+        if exe:
+            return exe
+        raise RuntimeError("找不到 ffmpeg，沒辦法處理影片")
 
 
 def safe_name(name):
@@ -272,10 +321,15 @@ class H(BaseHTTPRequestHandler):
         q = urllib.parse.parse_qs(u.query)
         try:
             if p in ("/", "/index.html"):
-                return self.send_file(TOOLS / "subtitle_editor.html")
+                return self.send_file(ROOT / "tools" / "subtitle_editor.html")
             if p == "/api/info":
                 shows = [r["節目"] for r in A.read_csv("programs.csv")]
-                return self.send_json({"mode": "studio", "version": VERSION, "shows": shows, "models": list(MODELS), "sizes": list(SIZES)})
+                return self.send_json({"mode": "studio", "version": VERSION, "installed": paths.FROZEN,
+                                       "dataDir": str(DATA), "outDir": str(OUT), "update": UPDATE or None,
+                                       "shows": shows, "models": list(MODELS), "sizes": list(SIZES)})
+            if p == "/api/ping":
+                last_ping[0] = time.time()
+                return self.send_json({"ok": True})
             if p == "/api/job":
                 job = jobs.get(q.get("id", [""])[0])
                 return self.send_json(job or {"state": "error", "msg": "找不到工作"})
@@ -322,7 +376,7 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/sync":
                 return self.send_json(new_job("sync", do_sync(b["a"], b["b"])))
             if p == "/api/open-folder":
-                open_folder(OUT)
+                open_folder(DATA if b.get("which") == "data" else OUT)
                 return self.send_json({"ok": True})
             self.send_error(404)
         except FileNotFoundError as e:
@@ -332,12 +386,56 @@ class H(BaseHTTPRequestHandler):
             self.send_json({"error": str(e)}, 500)
 
 
+def selftest():
+    """打包後的自我檢查（GitHub 打包時會跑）：套件、ffmpeg、繁體轉換、VAD 模型都在。"""
+    import faster_whisper, opencc  # noqa: F401
+    exe = ffmpeg()
+    r = subprocess.run([exe, "-hide_banner", "-version"], capture_output=True, text=True)
+    assert r.returncode == 0, "ffmpeg 不能執行"
+    assert "libass" in r.stdout, "ffmpeg 沒有 libass，不能燒字幕"
+    assert opencc.OpenCC("s2twp").convert("软件") == "軟體", "繁體轉換不正常"
+    vad = list(Path(faster_whisper.__file__).parent.glob("assets/*.onnx"))
+    assert vad, "缺少 VAD 模型檔"
+    import numpy  # noqa: F401
+    assert (ROOT / "tools" / "subtitle_editor.html").exists() and (ROOT / "data" / "programs.csv").exists()
+    paths.prepare()
+    assert (DATA / "glossary.csv").exists()
+    print(f"selftest ok：{VERSION}，ffmpeg={exe}，資料夾={paths.HOME}")
+
+
+def running(port):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/info", timeout=1.5) as r:
+            return json.load(r).get("mode") == "studio"
+    except Exception:
+        return False
+
+
+def idle_watch(srv, minutes):
+    """畫面關掉一段時間（而且沒有工作在跑）就自動結束，安裝版不會一直佔著電腦。"""
+    while True:
+        time.sleep(30)
+        busy = any(j["state"] == "running" for j in list(jobs.values()))
+        if not busy and time.time() - last_ping[0] > minutes * 60:
+            print("畫面已經關掉一段時間，字幕工作室自動結束。")
+            srv.shutdown()
+            return
+
+
 def main():
     ap = argparse.ArgumentParser(description="字幕工作室（本機版）")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
-    WORK.mkdir(exist_ok=True)
+    if a.selftest:
+        return selftest()
+    paths.prepare()
+    if running(a.port):                       # 已經開著：直接打開畫面就好
+        print("字幕工作室已經在執行，直接打開畫面。")
+        if not a.no_browser:
+            webbrowser.open(f"http://127.0.0.1:{a.port}/")
+        return
     for port in range(a.port, a.port + 20):
         try:
             srv = ThreadingHTTPServer(("127.0.0.1", port), H)
@@ -348,6 +446,10 @@ def main():
         sys.exit("找不到可用的連接埠")
     url = f"http://127.0.0.1:{port}/"
     print(f"字幕工作室已啟動：{url}\n使用期間請不要關閉這個視窗。要結束時直接關掉視窗即可。")
+    if paths.FROZEN:
+        print(f"專有名詞：{DATA}\n輸出：{OUT}")
+        threading.Thread(target=check_update, daemon=True).start()
+        threading.Thread(target=idle_watch, args=(srv, 20), daemon=True).start()
     if not a.no_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

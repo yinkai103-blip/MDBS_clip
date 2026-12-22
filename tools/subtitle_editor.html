@@ -37,6 +37,10 @@ h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.02em}
 #steps li.now b{background:var(--sel);border-color:var(--sel);color:#fff}
 #steps li.ok b{background:var(--p3);color:var(--ink)}
 #steps ol{display:flex;gap:2px;margin:0;padding:0;flex-wrap:wrap}
+#updBar{background:#2a2140;border-bottom:1px solid var(--sel);color:#e4dcff;padding:8px 16px;font-size:13px;display:flex;gap:8px;align-items:center}
+#updBar a{color:#fff;font-weight:600}
+#updBar button{margin-left:auto;padding:2px 8px}
+#dataBtn{padding:6px 10px;font-size:13px}
 #mode{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:2px 9px}
 
 /* 主區 */
@@ -191,12 +195,14 @@ dialog h3{margin:0 0 4px;font-size:19px}
   <li id="st4"><b>4</b>輸出</li>
  </ol></nav>
  <span id="mode">網頁版</span>
+ <button id="dataBtn" hidden title="打開放節目、專有名詞、錯字規則的資料夾，可以自己加詞">專有名詞</button>
  <button id="undo" class="ghost" title="復原 Ctrl+Z"><svg class="i"><use href="#i-undo"/></svg>復原</button>
  <button id="redo" class="ghost" title="重做 Ctrl+Y"><svg class="i"><use href="#i-redo"/></svg>重做</button>
  <button id="openVid"><svg class="i"><use href="#i-film"/></svg>換影片</button>
  <button id="exportBtn" class="pri"><svg class="i"><use href="#i-out"/></svg>輸出</button>
  <input type="file" id="file" accept="video/*,audio/*,.srt" multiple hidden>
 </header>
+<div id="updBar" hidden>有新版 <b id="updVer"></b> 可以下載。<a id="updLink" target="_blank" rel="noopener">下載安裝檔</a>，安裝後你的專有名詞和輸出的檔案都會保留。<button id="updX" class="ghost" aria-label="先不要">✕</button></div>
 
 <main>
  <section id="stage">
@@ -762,6 +768,8 @@ async function syncB() {
   else { mediaB.off = j.result.off; mediaB.ok = j.result.ok; toast(j.result.ok ? 'B 機已自動對齊' : '自動對齊沒把握，請確認後微調'); }
   camsUi(); store(); if (view === 'B') { const t = now(); seek(t); }
 }
+$('dataBtn').onclick = () => { api('/api/open-folder', { which: 'data' }); toast('已打開專有名詞資料夾，改完重新產生字幕就會用到'); };
+$('updX').onclick = () => $('updBar').hidden = true;
 $('addB').onclick = () => $('fileB').click();
 $('fileB').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || !media?.id) return;
@@ -863,6 +871,14 @@ async function start(d) {
     try { const r = await fetch('/api/info'); if (r.ok) { const j = await r.json(); if (j.mode === 'studio') studio = j; } } catch (e) {}
   }
   $('mode').textContent = studio ? '本機版' + (studio.version ? ' ' + studio.version : '') : '網頁版';
+  $('dataBtn').hidden = !studio;
+  if (studio) {
+    $('dataBtn').title = '打開專有名詞資料夾：' + (studio.dataDir || '');
+    setInterval(() => fetch('/api/ping').catch(() => {}), 30000); fetch('/api/ping').catch(() => {});
+    const showUpd = u => { if (!u) return; $('updVer').textContent = u.version; $('updLink').href = u.url; $('updBar').hidden = false; };
+    showUpd(studio.update);
+    if (studio.installed && !studio.update) setTimeout(() => api('/api/info').then(j => showUpd(j.update)).catch(() => {}), 15000);
+  }
   $('genBox').hidden = !studio; $('offTip').hidden = !!studio; $('st2t').textContent = studio ? '產生字幕' : '載入字幕';
   if (studio) {
     $('show').innerHTML = studio.shows.map(s => `<option>${esc(s)}</option>`).join('');

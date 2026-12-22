@@ -7,3 +7,4 @@ tools/fonts/
 dist/
 備份/
 update_*/
+build/
