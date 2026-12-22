@@ -42,6 +42,11 @@ h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.02em}
 /* 主區 */
 main{flex:1 1 0;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(330px,1fr);grid-template-rows:minmax(0,1fr);gap:12px;padding:12px 16px;min-height:0}
 @media(max-width:900px){body{height:auto;min-height:100dvh}main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}#side{height:60vh}#stage{overflow:visible}#tl{position:sticky;bottom:0;z-index:5}}
+body.listHidden:not(.noSubs) main{grid-template-columns:minmax(0,1fr)}
+body.listHidden:not(.noSubs) #side{display:none}
+body.listHidden:not(.noSubs) #screen{max-height:78vh}
+body.noSubs #listToggle{display:none}
+#listToggle{padding:6px 10px;font-size:13px}
 #stage{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
 #screen{position:relative;background:#000;border-radius:var(--r);overflow:hidden;display:grid;place-items:center;flex:1 1 auto;min-height:200px;max-height:62vh;aspect-ratio:16/9}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none}
@@ -156,7 +161,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
 @media(prefers-reduced-motion:reduce){.flash{animation:none}.bar i,#toast{transition:none}}
 </style>
 </head>
-<body>
+<body class="noSubs">
 <svg width="0" height="0" style="position:absolute">
  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor" stroke="none"/></symbol>
  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4h3v16H7zM14 4h3v16h-3z" fill="currentColor" stroke="none"/></symbol>
@@ -202,6 +207,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
    <button id="back" title="倒退 2 秒"><svg class="i"><use href="#i-back"/></svg>2 秒</button>
    <span id="clock" class="num">00:00.000</span><span id="durTxt" class="num"></span>
    <span class="sp">速度 <select id="rate" aria-label="播放速度"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option></select></span>
+   <button id="listToggle" aria-expanded="true" title="收起後只看影片（快捷鍵 L）">收起字幕列表 ▸</button>
   </div>
   <div id="tune">
    <div id="tuneHead">
@@ -262,7 +268,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
  <div id="help">
   <span><kbd>空白</kbd> 播放／暫停</span><span><kbd>←</kbd><kbd>→</kbd> 前後 1 秒</span><span><kbd>↑</kbd><kbd>↓</kbd> 上／下一條</span>
   <span><kbd>A</kbd> 左切 <kbd>S</kbd> 右切 <kbd>D</kbd> 往右補滿</span><span><kbd>M</kbd> 標記 <kbd>N</kbd> 下一個標記</span>
-  <span>文字裡 <kbd>Enter</kbd> 從游標切開（鎖定時是跳下一條），<kbd>Shift</kbd>+<kbd>Enter</kbd> 換行</span><span><kbd>Delete</kbd> 刪除選中</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原</span>
+  <span>文字裡 <kbd>Enter</kbd> 從游標切開（鎖定時是跳下一條），<kbd>Shift</kbd>+<kbd>Enter</kbd> 換行</span><span><kbd>Delete</kbd> 刪除選中</span><span><kbd>L</kbd> 收起／展開字幕列表</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原</span>
  </div>
 </section>
 
@@ -345,6 +351,14 @@ function setTl(hide) {
   try { localStorage.setItem(TLKEY, hide ? '1' : ''); } catch (e) {}
   if (!hide && typeof renderTl === 'function' && subs.length) { renderTl(); tick(true); }
 }
+const LISTKEY = 'csub-list-hidden';
+function setList(hide) {
+  document.body.classList.toggle('listHidden', hide);
+  $('listToggle').textContent = hide ? '◂ 展開字幕列表' : '收起字幕列表 ▸';
+  $('listToggle').setAttribute('aria-expanded', String(!hide));
+  try { localStorage.setItem(LISTKEY, hide ? '1' : ''); } catch (e) {}
+  if (typeof renderTl === 'function' && subs.length) { renderTl(); tick(true); }
+}
 function store() {
   const d = { subs, name, sel, media, locked };
   try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
@@ -378,6 +392,7 @@ function stepper() {
 const flagSvg = '<svg class="i"><use href="#i-flag"/></svg>';
 function renderList() {
   $('cnt').textContent = `${name || '字幕'}　${subs.length} 條`;
+  document.body.classList.toggle('noSubs', !subs.length);
   $('list').innerHTML = subs.map((u, i) => `<div class="it${u.m ? ' mk' : ''}" data-i="${i}">
     <span class="n">${i + 1}</span>
     <div class="tm num"><input aria-label="第${i + 1}條開始" data-k="s" value="${fmt(u.s)}"${locked ? ' readonly' : ''}>→<input aria-label="第${i + 1}條結束" data-k="e" value="${fmt(u.e)}"${locked ? ' readonly' : ''}></div>
@@ -420,6 +435,8 @@ function applyFilter() {
   } else { if (fe) fe.hidden = true; $('list').hidden = false; }
   ['fAll', 'fMark', 'fWarn'].forEach(id => $(id).classList.toggle('on', ({ fAll: 'all', fMark: 'mark', fWarn: 'warn' })[id] === filter));
 }
+$('listToggle').onclick = () => setList(!document.body.classList.contains('listHidden'));
+try { setList(localStorage.getItem(LISTKEY) === '1'); } catch (e) {}
 $('tlToggle').onclick = () => setTl(!document.body.classList.contains('tlHidden'));
 try { setTl(localStorage.getItem(TLKEY) === '1'); } catch (e) {}
 $('fAll').onclick = () => { filter = 'all'; applyFilter(); };
@@ -721,7 +738,7 @@ addEventListener('keydown', e => {
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
   if (mod || e.altKey) return;
-  const act = { ' ': toggle, a: setS, s: setE, d: fill, m: () => toggleMark(), delete: delSel, n: () => nextMark(e.shiftKey ? -1 : 1),
+  const act = { ' ': toggle, a: setS, s: setE, d: fill, m: () => toggleMark(), delete: delSel, l: () => setList(!document.body.classList.contains('listHidden')), n: () => nextMark(e.shiftKey ? -1 : 1),
     arrowleft: () => seek(now() - 1), arrowright: () => seek(now() + 1),
     arrowup: () => { if (subs.length) { pick(sel - 1); seek(subs[sel].s); } }, arrowdown: () => { if (subs.length) { pick(sel + 1); seek(subs[sel].s); } } }[k];
   if (act) { e.preventDefault(); act(); }
