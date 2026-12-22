@@ -14,6 +14,11 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 import paths  # noqa: E402
 
+for _s in (sys.stdout, sys.stderr):              # Windows 主控台或管線的編碼不一定能印中文，印不出來的字換成 ?，不要當掉
+    try:
+        _s.reconfigure(errors="replace") if _s.isatty() else _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 if sys.stdout is None or sys.stderr is None:     # Mac 的 .app 沒有終端機視窗：訊息寫進記錄檔
     paths.CACHE.mkdir(parents=True, exist_ok=True)
     sys.stdout = sys.stderr = open(paths.CACHE / "studio.log", "a", encoding="utf-8", buffering=1)
