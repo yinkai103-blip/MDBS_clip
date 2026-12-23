@@ -115,6 +115,27 @@ body.locked .tl-edit{opacity:.35;pointer-events:none}
 #filters button{min-height:32px;font-size:13px;padding:0 10px;border-radius:99px}
 #q{flex:1;min-width:120px;min-height:34px;font-size:15px}
 #list{overflow-y:auto;flex:1;position:relative}
+#tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--line)}
+#tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;min-height:36px;color:var(--mute)}
+#tabs button.on{color:var(--ink);border-bottom-color:var(--sel)}
+#nChk:not(:empty){background:var(--warn);color:#fff;border-radius:99px;padding:0 7px;font-size:12px}
+body.chkOn #sideHead,body.chkOn #list,body.chkOn #noSubs,body.chkOn #fEmpty{display:none!important}
+#chk{display:flex;flex-direction:column;min-height:0;flex:1}
+#chkHead{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+#chkHead .sp{flex:1}#chkHead button{min-height:34px;font-size:13px}
+#chkList{overflow:auto;flex:1}
+.ck{padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.ck:hover{background:var(--p2)}
+.ckh{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mute)}
+.ckh b{color:var(--ink)}
+.tag{border-radius:99px;padding:0 8px;font-size:11px;border:1px solid}
+.t-錯字{color:#ff9d9d;border-color:#ff9d9d55}.t-待確認{color:var(--mark);border-color:#f5b30155}.t-標點{color:var(--mute);border-color:var(--line)}
+.ckt{margin:6px 0 4px;font-size:15px}
+.ckt del{background:#ff6b6b33;color:#ffb3b3;text-decoration:line-through}
+.ckt ins{background:#2ee6a033;color:#8ff5c8;text-decoration:none;margin-left:2px}
+.ckn{font-size:12px;color:var(--mute)}
+.ck .row{gap:6px;margin-top:6px}.ck .row button{min-height:30px;font-size:13px;padding:0 12px}
+#chkEmpty{padding:28px 20px;color:var(--mute);text-align:center;line-height:1.8}
 #fEmpty{padding:28px 20px;color:var(--mute);text-align:center;line-height:1.8}
 #fEmpty button{margin-top:8px}
 .it{display:grid;grid-template-columns:34px minmax(0,1fr) 36px;gap:2px 8px;padding:8px 10px 8px 8px;border-bottom:1px solid var(--line);border-left:3px solid transparent}
@@ -226,6 +247,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
    <div class="pop" role="menu">
     <button class="mi" data-act="gen" role="menuitem" data-need="gen">✨ 智能產生字幕…<kbd>Ctrl G</kbd></button>
     <button class="mi" data-act="importSrt" role="menuitem">載入 SRT 字幕檔…<kbd>Ctrl I</kbd></button>
+    <button class="mi" data-act="check" role="menuitem" data-need="subs">檢查錯字（修改比對）<kbd>Ctrl K</kbd></button>
     <hr>
     <button class="mi" data-act="revert" role="menuitem" data-need="orig">回到初始字幕（剛產生／載入時）</button>
     <button class="mi danger" data-act="clear" role="menuitem" data-need="subs">清除全部字幕</button>
@@ -312,6 +334,11 @@ dialog h3{margin:0 0 4px;font-size:19px}
  </section>
 
  <section id="side">
+  <div id="tabs" role="tablist"><button id="tabList" class="on" role="tab">字幕列表</button><button id="tabChk" role="tab">錯字檢查 <span id="nChk" class="num"></span></button></div>
+  <div id="chk" hidden>
+   <div id="chkHead"><span id="chkSum" class="msg"></span><span class="sp"></span><button id="chkAll" title="只套用確定是錯字的那一類，「待確認」還是要你一條一條看">全部接受「錯字」</button><button id="chkRe">重新檢查</button></div>
+   <div id="chkList"></div>
+  </div>
   <div id="sideHead">
    <div id="sideTop"><span id="cnt">字幕</span><label class="msg" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="follow" checked> 播放時跟著捲動</label></div>
    <div id="filters">
@@ -467,6 +494,7 @@ function setList(hide) {
 function store() {
   const d = { subs, name, sel, media, locked, mediaB, mainCam, view, orig };
   try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+  if (typeof schedCheck === 'function') schedCheck();
   window.claude?.hot?.snapshot?.(() => d);
 }
 const fix = () => { sel = Math.max(0, Math.min(sel, subs.length - 1)); };
@@ -894,6 +922,53 @@ async function syncB() {
   else { mediaB.off = j.result.off; mediaB.ok = j.result.ok; toast(j.result.ok ? 'B 機已自動對齊' : '自動對齊沒把握，請確認後微調'); }
   smartStale(); camsUi(); store(); if (view === 'B') { const t = now(); seek(t); }
 }
+/* ---------- 錯字檢查 ---------- */
+let chk = [], chkSkip = new Set(), chkT = 0, chkSeq = 0;
+const ckKey = c => c.i + '|' + c.found + '|' + (subs[c.i]?.t || '');
+function setTab(on) {
+  document.body.classList.toggle('chkOn', on); $('chk').hidden = !on;
+  $('tabChk').classList.toggle('on', on); $('tabList').classList.toggle('on', !on);
+  if (on) runCheck();
+}
+$('tabList').onclick = () => setTab(false); $('tabChk').onclick = () => setTab(true);
+function schedCheck() { if (!studio) return; clearTimeout(chkT); chkT = setTimeout(runCheck, 700); }
+async function runCheck() {
+  if (!studio) { chk = []; drawCheck('網頁版不能檢查錯字，請用本機的「字幕工作室」。'); return; }
+  const seq = ++chkSeq;
+  const r = await api('/api/check', { subs: subs.map(u => ({ t: u.t })), show: $('show').value }).catch(() => null);
+  if (seq !== chkSeq || !r) return;
+  chk = (r.items || []).filter(c => !chkSkip.has(ckKey(c)));
+  drawCheck();
+}
+function drawCheck(msg) {
+  const n = chk.length, nAuto = chk.filter(c => c.kind === '錯字').length;
+  $('nChk').textContent = n ? n : '';
+  $('chkAll').disabled = !nAuto;
+  $('chkSum').textContent = msg ? '' : n ? `${n} 處建議（錯字 ${nAuto}、待確認 ${chk.filter(c => c.kind === '待確認').length}、標點 ${chk.filter(c => c.kind === '標點').length}）　節目：${$('show').value || '共通'}` : '';
+  if (!$('chk').hidden || msg) {
+    $('chkList').innerHTML = msg ? `<div id="chkEmpty">${esc(msg)}</div>` : !n ? '<div id="chkEmpty">✓ 沒有找到錯字建議<br><small>比對的是「專有名詞」資料夾裡的錯字表，加了新詞重新檢查就會用到。</small></div>' :
+      chk.map((c, k) => { const t = subs[c.i].t;
+        return `<div class="ck" data-k="${k}"><div class="ckh"><b>第 ${c.i + 1} 條</b><span class="num">${fmt(subs[c.i].s)}</span><span class="tag t-${c.kind}">${c.kind}</span></div>
+        <div class="ckt">${esc(t.slice(Math.max(0, c.a - 14), c.a))}<del>${esc(c.found)}</del>${c.fix ? `<ins>${esc(c.fix)}</ins>` : ''}${esc(t.slice(c.b, c.b + 14))}</div>
+        ${c.note ? `<div class="ckn">${esc(c.note)}</div>` : ''}
+        <div class="row"><button data-acc="${k}" class="pri">${c.fix ? '接受' : '刪掉'}</button><button data-skip="${k}">略過</button></div></div>`; }).join('');
+  }
+}
+function applyFix(c) { const u = subs[c.i]; if (!u || u.t.slice(c.a, c.b) !== c.found) return false; u.t = u.t.slice(0, c.a) + c.fix + u.t.slice(c.b); return true; }
+$('chkList').onclick = e => {
+  const acc = e.target.closest('[data-acc]'), skip = e.target.closest('[data-skip]'), row = e.target.closest('.ck');
+  if (acc) { const c = chk[+acc.dataset.acc]; push(); if (applyFix(c)) { renderList(); store(); toast(`第 ${c.i + 1} 條：${c.found} → ${c.fix || '（刪掉）'}`); } runCheck(); return; }
+  if (skip) { chkSkip.add(ckKey(chk[+skip.dataset.skip])); chk.splice(+skip.dataset.skip, 1); drawCheck(); return; }
+  if (row) { const c = chk[+row.dataset.k]; pick(c.i); seek(subs[c.i].s); }
+};
+$('chkAll').onclick = () => {
+  const list = chk.filter(c => c.kind === '錯字').sort((x, y) => y.i - x.i || y.a - x.a);   // 從後面改起，位置不會跑掉
+  if (!list.length) return; push(); let n = 0; for (const c of list) if (applyFix(c)) n++;
+  renderList(); store(); toast(`已接受 ${n} 處錯字，按 Ctrl+Z 可以還原`); runCheck();
+};
+$('chkRe').onclick = () => { chkSkip.clear(); runCheck(); };
+$('show').addEventListener('change', schedCheck);
+
 /* ---------- 儲存 SRT ---------- */
 async function saveSrt() {
   if (!subs.length) { toast('還沒有字幕可以存'); return; }
@@ -937,7 +1012,7 @@ async function newProject() {
 const ACTS = {
   openVideo: pickVideo, importSrt: pickSrt, addB: () => $('fileB').click(),
   export: () => $('exportBtn').click(),
-  saveSrt,
+  saveSrt, check: () => setTab(true),
   projFolder: () => { if (media?.id) api('/api/open-folder', { which: 'project', id: media.id }); },
   outFolder: () => { api('/api/open-folder', {}); toast('已打開「輸出」資料夾'); },
   dataFolder: () => { api('/api/open-folder', { which: 'data' }); toast('已打開專有名詞資料夾，改完重新產生字幕就會用到'); },
@@ -994,7 +1069,8 @@ $('exportBtn').onclick = () => {
   const two = canVid && !!mediaB;
   $('oCams').hidden = !two;
   if (two) { $('oNameA').textContent = media.name; $('oNameB').textContent = mediaB.name; $('oAudio').options[0].textContent = `都用主要聲音（${mainCam === 'S' ? '✨ 智能' : mainCam + ' 機'}）`; }
-  $('oWhere').textContent = canVid ? `檔案會放在：字幕工作室／輸出／${media.name.replace(/\.[^.]+$/, '')}／` : '';
+  const left = chk.filter(c => c.kind !== '標點').length;
+  $('oWhere').textContent = (canVid ? `檔案會放在：字幕工作室／輸出／${media.name.replace(/\.[^.]+$/, '')}／` : '') + (studio && left ? `　⚠ 還有 ${left} 處錯字建議沒處理（右邊「錯字檢查」）` : '');
   $('expProg').hidden = true; $('expDone').hidden = true; $('expGo').disabled = false; $('exp').showModal();
 };
 $('expClose').onclick = () => $('exp').close();
@@ -1043,7 +1119,7 @@ addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (document.querySelector('.menu.open')) { if (k === 'escape') closeMenus(); return; }
-  if (mod && !e.shiftKey && !e.altKey) { const f = { o: pickVideo, i: pickSrt, s: saveSrt, e: () => $('exportBtn').click(), g: openGen }[k]; if (f) { e.preventDefault(); f(); return; } }
+  if (mod && !e.shiftKey && !e.altKey) { const f = { o: pickVideo, i: pickSrt, s: saveSrt, k: () => setTab(true), e: () => $('exportBtn').click(), g: openGen }[k]; if (f) { e.preventDefault(); f(); return; } }
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
   if (mod || e.altKey) return;

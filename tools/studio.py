@@ -5,7 +5,7 @@
 進階：python3 tools/studio.py [--port 8765] [--no-browser]
 所有檔案都留在這台電腦：影片暫存在 work/，輸出放在 輸出/。
 """
-import argparse, json, mimetypes, os, re, shutil, subprocess, sys, threading, time, traceback
+import argparse, csv, json, mimetypes, os, re, shutil, subprocess, sys, threading, time, traceback
 import urllib.error, urllib.parse, urllib.request, uuid, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -170,6 +170,33 @@ def do_sync(a, b):
         off, conf = find_offset(va, vb)
         return {"off": round(off, 3), "conf": round(conf, 1), "ok": conf >= 8}
     return fn
+
+
+# ---------- 錯字檢查 ----------
+def check_subs(subs, show):
+    """逐條比對錯字表（每次重讀，使用者改了專有名詞馬上生效），回傳修改建議。"""
+    rules = []
+    for r in csv.DictReader(open(DATA / "asr_fixes.csv", encoding="utf-8-sig")):
+        if r.get("節目") in ("共通", show):
+            try:
+                rules.append((re.compile(r["尋找（Regex）"]), r["取代為"], r.get("處理方式") or "confirm", r.get("說明") or ""))
+            except re.error:
+                continue
+    out = []
+    for i, u in enumerate(subs):
+        t = u.get("t") or ""
+        for rx, rep, how, note in rules:
+            for m in rx.finditer(t):
+                fix = m.expand(rep)
+                if fix == m.group(0):
+                    continue
+                out.append({"i": i, "a": m.start(), "b": m.end(), "found": m.group(0), "fix": fix,
+                            "kind": "錯字" if how == "auto" else "待確認", "note": note})
+        m = re.search(r"[，。、；]+$", t)
+        if m:
+            out.append({"i": i, "a": m.start(), "b": m.end(), "found": m.group(0), "fix": "", "kind": "標點", "note": "字幕句尾不加標點"})
+    out.sort(key=lambda x: (x["i"], x["a"]))
+    return out
 
 
 # ---------- 雙機智能聲音 ----------
@@ -606,6 +633,8 @@ class H(BaseHTTPRequestHandler):
                 targets = b.get("targets") or [{"id": b["id"], "srt": b["srt"], "video": bool(b.get("video"))}]
                 job = new_job("export", do_export(targets, b.get("size", "中"), b.get("margin", 24), b.get("project")))
                 return self.send_json(job)
+            if p == "/api/check":
+                return self.send_json({"items": check_subs(b.get("subs") or [], b.get("show") or "")})
             if p == "/api/save-srt":
                 out = do_save_srt(b["id"], b["srt"], b.get("label") or "", b.get("project"))
                 return self.send_json({"ok": True, "path": str(out), "folder": str(out.parent)})

@@ -1,9 +1,9 @@
 {
- "version": "2026.12.23.1",
+ "version": "2026.12.23.2",
  "notes": [
-  "介面改成剪輯軟體式選單：檔案／字幕／編輯／檢視，功能集中在上方",
-  "新增：重新智能產生字幕、隨時載入 SRT、回到初始字幕、清除全部字幕、開新專案（都會先確認，Ctrl+Z 可換回）",
-  "新增快捷鍵 Ctrl+O 開影片、Ctrl+I 匯入 SRT、Ctrl+E 輸出、Ctrl+G 產生字幕"
+  "雙機「✨ 智能」聲音：每段自動挑收音乾淨的那一台，只有背景雜音處靜音",
+  "錯字檢查分頁（Ctrl+K）：列出原字→建議的比對，可接受或略過",
+  "輸出改成每支影片一個資料夾，新增「沒字幕的影片」；Ctrl+S 隨時存 SRT"
  ],
  "requirements": [
   "faster-whisper",
@@ -18,14 +18,14 @@
   "tools/check_subs.py": "3c403107c5666f84e112cfccf2a23011e2e333d1738892f94966e92120a7098d",
   "tools/make_manifest.py": "6c685ec55e87ae04cf285f2e5f4bdf5aec6a2a4ec2b8984ef7019fa878341401",
   "tools/paths.py": "779589697467edc3d302557aa32a8b3550b7b6a2b708d8a49145fa98abd23fc1",
-  "tools/studio.py": "b46033454d0d4f7be2907a84c93fb04ada49843254abfae0d101e12e2a2bd9ed",
+  "tools/studio.py": "dc33e88451d5d9b47edab6047fbb303aaac9f5b90ed0e912537baf63f32c1dd5",
   "tools/updater.py": "55d627a73b7b4a588a87b068e74306d42ab7d1646313dae5f4110366fb0b6144",
-  "tools/subtitle_editor.html": "8b80ddfeed3e388c16a34e7e1723d034b6185cf120640989efcba9e6539dcd1e",
+  "tools/subtitle_editor.html": "6727fb1aba8643b68e4cee53ee406eb78a0876eed623b531b85c014ad61cd2ff",
   "data/asr_fixes.csv": "774f8288b5281883a402c7d416a0fd23e16175f5d7d2d0bbdefd59815184465c",
   "data/glossary.csv": "096969d67da318cf93f06a6fc90c7f3275ad76fbb6ee10b422acebdd7cd86581",
   "data/programs.csv": "3024f4ab609df4d795830093d976db236bc87c5ed1af6dadcf57c9e3db39475d",
   "docs/SOP_校對規則.md": "7aa30406b3ad359ffd950b1839d400abfb9706b2de54b705653f66c1926e318d",
-  "docs/使用說明.md": "402051064dc9cdf6bd5f58dcb8d6f7eee998329ee4a97b79a1c2060f1e3920a3",
+  "docs/使用說明.md": "484add00db407f050695bf3b6d38508af86abc09d78a64bdb37fedccb7e6ea2e",
   "docs/img/01_開始.jpg": "8efcdbcba7eade6dfbfc83012a6e0559811eebd64266cd3cff2f132ac814e1c5",
   "docs/img/02_選好影片.jpg": "564cc57b097a9ff7e8493c955494ccc585b707704ce072c08072c05c6ed4c41c",
   "docs/img/03_產生字幕中.jpg": "97e9f09634673bceeed8a1b922bae8c886e64869f50a845d642595a9bbb97ccb",
