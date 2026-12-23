@@ -1,5 +1,5 @@
 {
- "version": "2026.12.23.23",
+ "version": "2026.12.23.24",
  "notes": [
   "順剪可標出投廣風險段落；數字寫法規則補上連著講的劑量、期別、月份、年份"
  ],
@@ -20,7 +20,7 @@
   "tools/learn_stats.py": "fd2e0ab0b2840a254a737ecd8dccf9ad263882ee6f93d61730bdba9dca600458",
   "tools/make_manifest.py": "6c685ec55e87ae04cf285f2e5f4bdf5aec6a2a4ec2b8984ef7019fa878341401",
   "tools/measure.py": "a20b7e9e6082335807a62be8cf5abdc59ff54b6b3ff25681faf7ecb057dc8b64",
-  "tools/numfmt.py": "048fb94fb48758103bf2780eec854d33fb6dc73dc5333596b7ff4c9a866e2c6d",
+  "tools/numfmt.py": "30021ea319a4642a13f1ac3e548729b65ee7587f69919923fbf61543bf0d2f5c",
   "tools/paths.py": "ed7032486b235d4d50acfd8804fb64c996e5e62256043bb6ae594b16156f8e6d",
   "tools/roughcut.py": "ba412b1029959902823c2d180d32aeeb9d8727bcc68d130fe167447d66ed7871",
   "tools/rules_check.py": "03071d15396a93fbd9ae10e08ac9516a4253b314c1d6284f03025dd3837794d6",

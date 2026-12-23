@@ -45,7 +45,7 @@ SERIES = re.compile(f"{_PRE}((?:{_N}(?:到|至|或是|或者|或|、| )+)+){_N}(
 PHASE = [re.compile(r"([一二三四])(?=[abAB]?期臨床)"), re.compile(r"(?<=臨床第)([一二三四])(?=[abAB]?期)"),
          re.compile(r"(?<=第)([一二三])(?=[abAB]期)"), re.compile(r"(?<=臨床)([一二三])(?=[abAB]?期)")]
 MONTH = re.compile(f"{_PRE}(十[一二])(?=月)")          # 一月～十月口語常指期間，只改十一、十二月
-YEAR = re.compile("(?<![零〇一二三四五六七八九])二[零〇]二[零〇一二三四五六七八九](?=年)")
+YEAR = re.compile("(?<![零〇一二三四五六七八九])二[零〇][零〇一二三四五六七八九]{2}(?=年)")
 
 
 def suggest(text):
