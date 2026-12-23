@@ -156,6 +156,10 @@ body.tlHidden #tlbar{margin-bottom:0}
 #inner{position:relative;height:100%}
 #tlEmpty{position:absolute;inset:22px 0 0;display:none;place-items:center;color:var(--mute);font-size:14px;pointer-events:none}
 #ruler{position:absolute;left:0;top:0;height:22px;pointer-events:none}
+#aud{position:absolute;left:0;top:94px;height:7px;width:100%;pointer-events:none}
+#aud i{position:absolute;top:0;height:100%;border-radius:2px}
+.sA{background:#4f8cff}.sB{background:#ec4899}.sM{background:repeating-linear-gradient(45deg,#5b6272 0 3px,transparent 3px 6px)}
+.lg{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin:0 3px 0 8px}
 .b{position:absolute;top:30px;height:58px;background:#2d3340;color:#d7dbe3;border-radius:6px;font-size:12px;line-height:1.3;padding:6px 9px;overflow:hidden;cursor:grab;user-select:none;touch-action:none;white-space:nowrap;text-overflow:ellipsis;border:1px solid #3a4150}
 .b::before,.b::after{content:"";position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize}
 .b::before{left:0}.b::after{right:0}
@@ -258,7 +262,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
 <main>
  <section id="stage">
   <div id="screen">
-   <video id="vid" playsinline></video>
+   <video id="vid" playsinline></video><audio id="sAud" preload="auto"></audio>
    <div id="cap"></div>
    <div id="empty"><div id="drop">
     <h2>把影片拖到這裡</h2>
@@ -279,7 +283,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
    <div id="camHasB" class="row" hidden>
     <b class="camT">雙機</b>
     <span class="seg" role="group" aria-label="看哪一台"><span class="lbl">畫面</span><button id="viewA">A 機</button><button id="viewB">B 機</button></span>
-    <span class="seg" role="group" aria-label="主要聲音"><span class="lbl">主要聲音</span><button id="mainA">A 機</button><button id="mainB">B 機</button></span>
+    <span class="seg" role="group" aria-label="主要聲音"><span class="lbl">主要聲音</span><button id="mainA">A 機</button><button id="mainB">B 機</button><button id="mainS" title="每一段自動挑收音比較乾淨的那一台，只有背景雜音的地方靜音">✨ 智能</button></span>
     <span class="seg" title="B 機比 A 機晚開始錄的秒數"><span class="lbl">B 機時間差</span><button id="offM" aria-label="減 0.1 秒">−</button><span id="offTxt" class="num">0.00 秒</span><button id="offP" aria-label="加 0.1 秒">＋</button><button id="reSync">重新自動對齊</button></span>
     <button id="rmB" class="ghost" title="不用 B 機了">移除 B 機</button>
    </div>
@@ -338,7 +342,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
   <label>縮放 <input type="range" id="zoom" min="20" max="300" value="90" aria-label="時間軸縮放"></label>
   <span>拖中間移動，拖兩側改長短；按住 Alt 暫時不吸附</span>
  </div>
- <div id="track"><div id="tlEmpty">產生或載入字幕後，字幕塊會出現在這裡</div><div id="inner"><canvas id="ruler"></canvas><div id="blocks"></div><div id="snap"></div><div id="head"></div></div></div>
+ <div id="track"><div id="tlEmpty">產生或載入字幕後，字幕塊會出現在這裡</div><div id="inner"><canvas id="ruler"></canvas><div id="aud" hidden></div><div id="blocks"></div><div id="snap"></div><div id="head"></div></div></div>
  <div id="help">
   <span><kbd>空白</kbd> 播放／暫停</span><span><kbd>←</kbd><kbd>→</kbd> 前後 1 秒</span><span><kbd>↑</kbd><kbd>↓</kbd> 上／下一條</span>
   <span><kbd>A</kbd> 左切 <kbd>S</kbd> 右切 <kbd>D</kbd> 往右補滿</span><span><kbd>M</kbd> 標記 <kbd>N</kbd> 下一個標記</span>
@@ -615,7 +619,7 @@ function showGap() {
 function flash(i) { for (const el of [rowEl(i), blocksEl.children[i]]) if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } }
 
 /* ---------- 時間軸 ---------- */
-function renderTl() { inner.style.width = Math.ceil(dur() * pps) + 'px'; renderBlocks(); drawRuler(); }
+function renderTl() { inner.style.width = Math.ceil(dur() * pps) + 'px'; renderBlocks(); drawRuler(); renderAud(); }
 function renderBlocks() {
   blocksEl.innerHTML = subs.map((u, i) => `<div class="b${u.m ? ' mk' : ''}" data-i="${i}" style="left:${u.s * pps}px;width:${Math.max(4, (u.e - u.s) * pps)}px" title="${esc(u.t)}">${esc(u.t)}</div>`).join('');
   mark(true);
@@ -792,7 +796,7 @@ $('gen').onclick = async () => {
   if (!media?.id) { toast('先選擇影片'); return; }
   genBusy = true;
   $('gen').disabled = true; $('genProg').hidden = false; $('genMsg').textContent = '開始…'; $('genBar').style.width = '0';
-  const mid = mainCam === 'B' && mediaB ? mediaB.id : media.id, moff = offOf(mainCam);
+  const mid = mainId(), moff = offOf(mainCam);
   const job = await api('/api/transcribe', { id: mid, show: $('show').value, model: $('model').value, lang: new URLSearchParams(location.search).get('lang') || 'zh' });
   const j = job.id ? await poll(job.id, 'genBar', 'genMsg') : { state: 'error', msg: job.error };
   $('gen').disabled = false; genBusy = false;
@@ -808,12 +812,15 @@ function camsUi() {
   $('camHasB').hidden = !mediaB;
   if (!mediaB) { $('camInfo').textContent = ''; return; }
   $('viewA').classList.toggle('on', view === 'A'); $('viewB').classList.toggle('on', view === 'B');
-  $('mainA').classList.toggle('on', mainCam === 'A'); $('mainB').classList.toggle('on', mainCam === 'B');
+  $('mainA').classList.toggle('on', mainCam === 'A'); $('mainB').classList.toggle('on', mainCam === 'B'); $('mainS').classList.toggle('on', mainCam === 'S');
   const o = mediaB.off;
   $('offTxt').textContent = (o >= 0 ? '+' : '−') + Math.abs(o).toFixed(2) + ' 秒';
   $('camInfo').textContent = `A 機：${media.name}　B 機：${mediaB.name}　` +
     (Math.abs(o) < 0.005 ? '兩台同時開始錄。' : o > 0 ? `B 機比 A 機晚 ${o.toFixed(2)} 秒開始錄。` : `B 機比 A 機早 ${(-o).toFixed(2)} 秒開始錄。`) +
     (mediaB.ok === false ? '　⚠ 自動對齊沒把握，請切到 B 機看畫面和字幕對不對，再用 −／＋ 微調。' : '');
+  const sm = mainCam === 'S' && mediaB.smart;
+  if (sm) $('camInfo').innerHTML += `<br>✨ 智能聲音：<span class="lg sA"></span>A 機 ${sm.share.A}%<span class="lg sB"></span>B 機 ${sm.share.B}%<span class="lg sM"></span>靜音 ${sm.share.mute}%　（時間軸最下面的色條，播放時聽到的就是智能聲音）`;
+  smartAudio(); renderAud();
 }
 function showCam(c, keep = true) {
   if (c === 'B' && !mediaB) return;
@@ -821,6 +828,47 @@ function showCam(c, keep = true) {
   vid.src = '/media/' + (c === 'B' ? mediaB.id : media.id);
   if (keep) vid.addEventListener('loadedmetadata', () => { seek(t); if (was) vid.play().catch(() => {}); }, { once: true });
   camsUi(); store();
+}
+/* ---------- 智能聲音 ---------- */
+const sAud = $('sAud');
+function mainId() { return mainCam === 'S' && mediaB?.smart ? mediaB.smart.id : mainCam === 'B' && mediaB ? mediaB.id : media.id; }
+function smartAudio() {          // 智能模式：影片靜音，改播智能聲音（A 機時間）
+  const on = mainCam === 'S' && !!mediaB?.smart && hasVid;
+  vid.muted = on;
+  if (on) { const src = '/media/' + mediaB.smart.id; if (!sAud.src.endsWith(src)) { sAud.src = src; sAud.load(); } }
+  else if (sAud.getAttribute('src')) { sAud.pause(); sAud.removeAttribute('src'); sAud.load(); }
+}
+function audSync(hard) {
+  if (!sAud.getAttribute('src')) return;
+  const t = now();
+  if (hard || Math.abs(sAud.currentTime - t) > 0.15) { try { sAud.currentTime = Math.max(0, t); } catch (e) {} }
+  if (playing() && sAud.paused) sAud.play().catch(() => {}); else if (!playing() && !sAud.paused) sAud.pause();
+}
+vid.addEventListener('play', () => audSync(true)); vid.addEventListener('pause', () => audSync()); vid.addEventListener('seeked', () => audSync(true));
+sAud.playbackRate = 1; $('rate').addEventListener('change', () => { sAud.playbackRate = +$('rate').value; });
+function renderAud() {
+  const el = $('aud'), sm = mainCam === 'S' && mediaB?.smart;
+  el.hidden = !sm; if (!sm) return;
+  el.innerHTML = sm.segs.map(g => `<i class="${g.src === 'A' ? 'sA' : g.src === 'B' ? 'sB' : 'sM'}" style="left:${g.s * pps}px;width:${Math.max(1, (g.e - g.s) * pps)}px" title="${fmt(g.s)}–${fmt(g.e)} ${g.src === 'mute' ? '靜音' : g.src + ' 機'}"></i>`).join('');
+}
+function smartStale() {          // 時間差改了，之前的智能聲音就不準
+  if (mediaB?.smart && mediaB.smart.off !== mediaB.off) {
+    mediaB.smart = null;
+    if (mainCam === 'S') { mainCam = 'A'; toast('時間差改了，主要聲音先換回 A 機。要用智能聲音請再按一次「✨ 智能」'); }
+  }
+}
+async function smartB() {
+  if (!mediaB) return;
+  if (mediaB.smart && mediaB.smart.off === mediaB.off) { mainCam = 'S'; camsUi(); store(); toast('主要聲音：智能（每段自動挑收音乾淨的那一台）'); return; }
+  $('camProg').hidden = false; $('camBar').style.width = '0'; $('camMsg').textContent = '分析兩台的收音…';
+  $('mainS').disabled = true;
+  const job = await api('/api/smart', { a: media.id, b: mediaB.id, off: mediaB.off });
+  const j = job.id ? await poll(job.id, 'camBar', 'camMsg') : { state: 'error', msg: job.error };
+  $('camProg').hidden = true; $('mainS').disabled = false;
+  if (j.state !== 'done') { toast('智能聲音失敗：' + (j.msg || '')); return; }
+  mediaB.smart = { id: j.result.id, off: j.result.off, share: j.result.share, segs: j.result.segs };
+  mainCam = 'S'; camsUi(); store();
+  toast(`智能聲音做好了：A 機 ${j.result.share.A}%、B 機 ${j.result.share.B}%、靜音 ${j.result.share.mute}%`);
 }
 function upload(f, bar, msg) {
   return new Promise(res => {
@@ -839,7 +887,7 @@ async function syncB() {
   $('camProg').hidden = true;
   if (j.state !== 'done') { mediaB.ok = false; toast('自動對齊失敗：' + (j.msg || '') + '，請手動調時間差'); }
   else { mediaB.off = j.result.off; mediaB.ok = j.result.ok; toast(j.result.ok ? 'B 機已自動對齊' : '自動對齊沒把握，請確認後微調'); }
-  camsUi(); store(); if (view === 'B') { const t = now(); seek(t); }
+  smartStale(); camsUi(); store(); if (view === 'B') { const t = now(); seek(t); }
 }
 /* ---------- 確認視窗 ---------- */
 function ask(title, msg, ok, danger) {
@@ -915,7 +963,8 @@ $('rmB').onclick = () => { if (view === 'B') showCam('A'); mediaB = null; mainCa
 $('viewA').onclick = () => showCam('A'); $('viewB').onclick = () => showCam('B');
 $('mainA').onclick = () => { mainCam = 'A'; camsUi(); store(); toast('主要聲音：A 機（產生字幕和輸出影片都用它）'); };
 $('mainB').onclick = () => { mainCam = 'B'; camsUi(); store(); toast('主要聲音：B 機（產生字幕和輸出影片都用它）'); };
-const nudge = d => { if (!mediaB) return; const t = now(); mediaB.off = Math.round((mediaB.off + d) * 100) / 100; mediaB.ok = true; camsUi(); store(); seek(t); };
+$('mainS').onclick = () => smartB();
+const nudge = d => { if (!mediaB) return; const t = now(); mediaB.off = Math.round((mediaB.off + d) * 100) / 100; mediaB.ok = true; smartStale(); camsUi(); store(); seek(t); };
 $('offM').onclick = () => nudge(-0.1); $('offP').onclick = () => nudge(0.1);
 
 /* ---------- 輸出 ---------- */
@@ -928,7 +977,7 @@ $('exportBtn').onclick = () => {
   $('oVidTip').textContent = canVid ? '把字幕直接燒進畫面，任何播放器都看得到。影片越長，輸出越久。' : (studio ? '要先選擇影片才能輸出。' : '網頁版不能輸出影片，請用本機的「字幕工作室」。');
   const two = canVid && !!mediaB;
   $('oCams').hidden = !two; $('oVidBox').hidden = two;
-  if (two) { $('oNameA').textContent = media.name; $('oNameB').textContent = mediaB.name; $('oAudio').options[0].textContent = `兩支都用主要聲音（${mainCam} 機）`; }
+  if (two) { $('oNameA').textContent = media.name; $('oNameB').textContent = mediaB.name; $('oAudio').options[0].textContent = `兩支都用主要聲音（${mainCam === 'S' ? '✨ 智能' : mainCam + ' 機'}）`; }
   $('expProg').hidden = true; $('expDone').hidden = true; $('expGo').disabled = false; $('exp').showModal();
 };
 $('expClose').onclick = () => $('exp').close();
@@ -940,11 +989,11 @@ $('expGo').onclick = async () => {
   if (!studio || !media?.id) { await saveLocal(fn, txt); $('exp').close(); return; }
   $('expGo').disabled = true; $('expProg').hidden = false; $('expBar').style.width = '0'; $('expMsg').textContent = '準備中…';
   const cams = two ? ['A', 'B'] : ['A'], useMain = two && $('oAudio').value === 'main';
-  const mainId = mainCam === 'B' ? mediaB.id : media.id;
+  const mid = mainId();
   const targets = cams.map(c => ({
     id: c === 'B' ? mediaB.id : media.id, label: two ? c + ' 機' : '', srt: writeSrt(offOf(c)),
     video: two ? $('oVid' + c).checked : wantVid,
-    audio: useMain && c !== mainCam ? { id: mainId, delta: offOf(c) - offOf(mainCam) } : null,
+    audio: useMain && c !== mainCam ? { id: mid, delta: offOf(c) - offOf(mainCam) } : null,
   })).filter(t => wantSrt || t.video);
   const job = await api('/api/export', { targets, size: $('fSize').value, margin: +$('fMargin').value });
   const j = job.id ? await poll(job.id, 'expBar', 'expMsg') : { state: 'error', msg: job.error };
@@ -987,7 +1036,7 @@ addEventListener('keydown', e => {
 /* ---------- 每格畫面 ---------- */
 let lastX = -1;
 function tick(force) {
-  const t = now(); $('clock').textContent = fmt(t);
+  const t = now(); $('clock').textContent = fmt(t); if (playing()) audSync();
   const x = t * pps; $('head').style.left = x + 'px';
   if (playing() && (x > track.scrollLeft + track.clientWidth - 40 || x < track.scrollLeft)) track.scrollLeft = x - 60;
   if (force || x !== lastX) mark(); lastX = x;
@@ -1023,7 +1072,9 @@ async function start(d) {
       if (ok) { vid.src = '/media/' + media.id; vid.style.display = 'block'; hasVid = true; } else media = null;
       mediaB = null;
       if (media && saved.mediaB?.id && await fetch('/media/' + saved.mediaB.id, { method: 'HEAD' }).then(r => r.ok).catch(() => false)) {
-        mediaB = saved.mediaB; mainCam = saved.mainCam === 'B' ? 'B' : 'A';
+        mediaB = saved.mediaB;
+        if (mediaB.smart && !await fetch('/media/' + mediaB.smart.id, { method: 'HEAD' }).then(r => r.ok).catch(() => false)) mediaB.smart = null;
+        mainCam = saved.mainCam === 'B' ? 'B' : saved.mainCam === 'S' && mediaB.smart ? 'S' : 'A';
         if (saved.view === 'B') { view = 'B'; vid.src = '/media/' + mediaB.id; }
       }
     }

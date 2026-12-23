@@ -24,6 +24,8 @@ if sys.stdout is None or sys.stderr is None:     # Mac 的 .app 沒有終端機�
     sys.stdout = sys.stderr = open(paths.CACHE / "studio.log", "a", encoding="utf-8", buffering=1)
 
 ROOT = paths.APP
+for _ext, _type in ((".m4a", "audio/mp4"), (".mp4", "video/mp4"), (".srt", "text/plain")):
+    mimetypes.add_type(_type, _ext)          # Windows 登錄檔的對應不一定對，固定下來
 WORK, OUT, FONTS, DATA = paths.WORK, paths.OUT, paths.FONTS, paths.DATA
 FONT_FILE = FONTS / "NotoSansTC.ttf"
 FONT_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/notosanstc/NotoSansTC%5Bwght%5D.ttf"
@@ -167,6 +169,205 @@ def do_sync(a, b):
         report(10, "比對兩台的聲音，找出時間差…")
         off, conf = find_offset(va, vb)
         return {"off": round(off, 3), "conf": round(conf, 1), "ok": conf >= 8}
+    return fn
+
+
+# ---------- 雙機智能聲音 ----------
+SR_ANA = 8000          # 分析用取樣率
+FRAME = 0.05           # 每格 50 毫秒
+
+
+def pcm_full(path, rate=SR_ANA, start=0.0):
+    """整支影片的聲音（單聲道 int16）。start>0 從該秒開始；start<0 前面補靜音。"""
+    import numpy as np
+    cmd = [ffmpeg(), "-hide_banner", "-v", "error"] + (["-ss", f"{start:.3f}"] if start > 0 else []) + [
+        "-i", str(path), "-vn", "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"]
+    r = subprocess.run(cmd, capture_output=True)
+    if r.returncode != 0 or not r.stdout:
+        raise RuntimeError("讀不到影片的聲音，這支影片可能沒有聲音軌")
+    x = np.frombuffer(r.stdout, dtype=np.int16)
+    if start < 0:
+        x = np.concatenate([np.zeros(int(round(-start * rate)), np.int16), x])
+    return x
+
+
+def frame_feats(x, rate=SR_ANA):
+    """每 50 毫秒一格：整體音量(dB)、人聲頻段(300–3400 Hz)占比。"""
+    import numpy as np
+    n = int(rate * FRAME)
+    m = len(x) // n
+    if m == 0:
+        return np.zeros(0), np.zeros(0)
+    f = x[: m * n].astype(np.float32).reshape(m, n) / 32768
+    db = 10 * np.log10((f ** 2).mean(1) + 1e-10)
+    spec = np.abs(np.fft.rfft(f * np.hanning(n), axis=1)) ** 2
+    fr = np.fft.rfftfreq(n, 1 / rate)
+    band = spec[:, (fr >= 300) & (fr <= 3400)].sum(1) / (spec.sum(1) + 1e-12)
+    return db, band
+
+
+def smooth(v, k):
+    import numpy as np
+    if k <= 1 or len(v) == 0:
+        return v
+    return np.convolve(v, np.ones(k) / k, mode="same")
+
+
+def local_floor(db, win=4.0, q=10):
+    """每一格附近（前後 win 秒）的背景音量：取那段時間裡最安靜的 q% 。"""
+    import numpy as np
+    m, step = len(db), int(1 / FRAME)
+    half = int(win / FRAME)
+    cs = np.arange(0, m, step)
+    fl = [np.percentile(db[max(0, c - half): c + half + 1], q) for c in cs]
+    return np.interp(np.arange(m), cs, fl) if len(cs) > 1 else np.full(m, fl[0] if fl else 0.0)
+
+
+def plan_smart(dbA, bandA, dbB, bandB):
+    """回傳片段 [(開始秒, 結束秒, 'A'|'B'|'mute')] 與每台的背景音量。
+
+    人聲比背景大得多、人聲頻段占比高的那一台＝收音比較乾淨（像指向性麥克風）。
+    兩台都只有背景聲的地方靜音。"""
+    import numpy as np
+    m = min(len(dbA), len(dbB))
+    dbA, bandA, dbB, bandB = dbA[:m], bandA[:m], dbB[:m], bandB[:m]
+    lfA, lfB = local_floor(dbA), local_floor(dbB)
+    floorA, floorB = np.median(lfA), np.median(lfB)
+    snrA, snrB = dbA - lfA, dbB - lfB                   # 比當下的背景大多少
+    k = int(0.5 / FRAME)
+    sA = smooth(snrA, k) + 6 * smooth(bandA, k)       # 分數：高出背景幾 dB，再加人聲頻段的加分
+    sB = smooth(snrB, k) + 6 * smooth(bandB, k)
+    # 有人在說話：明顯高出當下的背景（12 dB）、人聲頻段為主，而且音量一字一字起伏（雜音很平穩）
+    k6 = int(0.6 / FRAME)
+    modA = np.sqrt(np.maximum(smooth(dbA ** 2, k6) - smooth(dbA, k6) ** 2, 0))
+    modB = np.sqrt(np.maximum(smooth(dbB ** 2, k6) - smooth(dbB, k6) ** 2, 0))
+    talkA = (smooth(snrA, 4) >= 12) & (bandA >= 0.45) & (modA >= 4)
+    talkB = (smooth(snrB, 4) >= 12) & (bandB >= 0.45) & (modB >= 4)
+    talk = fill_short(talkA | talkB, int(0.3 / FRAME), True)   # 不到 0.3 秒的「人聲」多半是雜音
+    pad = int(0.3 / FRAME)                              # 人聲前後各留 0.3 秒，不切到字頭字尾
+    talk = np.convolve(talk.astype(float), np.ones(2 * pad + 1), mode="same") > 0
+    gap = int(1.0 / FRAME)                              # 不到 1 秒的停頓不靜音
+    talk = fill_short(talk, gap, False)
+    big = int(2.0 / FRAME)                              # 至少 2 秒才換台
+    pick = smooth((sB - sA).astype(float), big) > 0
+    lab = np.where(talk, np.where(pick, 2, 1), 0)
+    for v in (1, 2):                                    # 太短的 A/B 片段併到旁邊
+        lab = merge_short(lab, v, big)
+    segs, i = [], 0
+    names = {0: "mute", 1: "A", 2: "B"}
+    while i < m:
+        j = i
+        while j < m and lab[j] == lab[i]:
+            j += 1
+        segs.append((round(i * FRAME, 2), round(j * FRAME, 2), names[int(lab[i])]))
+        i = j
+    return segs, float(floorA), float(floorB)
+
+
+def fill_short(mask, n, val):
+    """把長度小於 n、值為 val 的連續段翻成另一個值。"""
+    out = mask.copy()
+    i, m = 0, len(mask)
+    while i < m:
+        j = i
+        while j < m and mask[j] == mask[i]:
+            j += 1
+        if mask[i] == val and j - i < n and i > 0 and j < m:
+            out[i:j] = not val
+        i = j
+    return out
+
+
+def merge_short(lab, v, n):
+    out = lab.copy()
+    i, m = 0, len(lab)
+    while i < m:
+        j = i
+        while j < m and out[j] == out[i]:
+            j += 1
+        if out[i] == v and j - i < n:
+            left = out[i - 1] if i > 0 else 0
+            right = out[j] if j < m else 0
+            other = left if left not in (0, v) else right if right not in (0, v) else None
+            if other is not None:
+                out[i:j] = other
+        i = j
+    return out
+
+
+def render_smart(va, vb, off, segs, out, report, rate=48000):
+    """依片段把兩台的聲音接成一條（A 機時間），換台和靜音處 30 毫秒淡入淡出。"""
+    import numpy as np
+    total = duration_of(va) or (segs[-1][1] if segs else 0)
+    ctl = 1000                                          # 每毫秒一個音量控制點
+    nC = int(total * ctl) + 2
+    gA, gB = np.zeros(nC, np.float32), np.zeros(nC, np.float32)
+    for s0, s1, src in segs:
+        a, b = int(s0 * ctl), min(nC, int(s1 * ctl))
+        if src == "A":
+            gA[a:b] = 1
+        elif src == "B":
+            gB[a:b] = 1
+    ramp = np.ones(30, np.float32) / 30                 # 30 毫秒
+    gA, gB = np.convolve(gA, ramp, "same"), np.convolve(gB, ramp, "same")
+
+    def dec(path, start):
+        cmd = [ffmpeg(), "-hide_banner", "-v", "error"] + (["-ss", f"{start:.3f}"] if start > 0 else []) + [
+            "-i", str(path), "-vn", "-ac", "2", "-ar", str(rate)]
+        if start < 0:
+            cmd += ["-af", f"adelay={round(-start * 1000)}:all=1"]
+        return subprocess.Popen(cmd + ["-f", "s16le", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    pa, pb = dec(va, 0), dec(vb, -off)                  # B 機：A 時間 t = B 時間 + off
+    enc = subprocess.Popen([ffmpeg(), "-hide_banner", "-v", "error", "-y", "-f", "s16le", "-ac", "2", "-ar", str(rate),
+                            "-i", "-", "-t", f"{total:.3f}", "-c:a", "aac", "-b:a", "192k", str(out)],
+                           stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    chunk, pos = rate, 0                                # 一次一秒
+    while True:
+        ra = pa.stdout.read(chunk * 4)
+        if not ra:
+            break
+        rb = pb.stdout.read(len(ra))
+        xa = np.frombuffer(ra[: len(ra) // 4 * 4], np.int16).reshape(-1, 2).astype(np.float32)
+        xb = np.frombuffer(rb[: len(rb) // 4 * 4], np.int16).reshape(-1, 2).astype(np.float32)
+        if len(xb) < len(xa):
+            xb = np.vstack([xb, np.zeros((len(xa) - len(xb), 2), np.float32)])
+        t = (pos + np.arange(len(xa))) / rate * ctl
+        ia = np.interp(t, np.arange(nC), gA)[:, None]
+        ib = np.interp(t, np.arange(nC), gB)[:, None]
+        y = np.clip(xa * ia + xb * ib, -32768, 32767).astype(np.int16)
+        enc.stdin.write(y.tobytes())
+        pos += len(xa)
+        report(55 + min(44, pos / rate / max(total, 1) * 44), f"做出智能聲音… {min(100, pos / rate / max(total, 1) * 100):.0f}%")
+    for p in (pa, pb):
+        p.stdout.close(); p.wait()
+    enc.stdin.close()
+    if enc.wait() != 0:
+        raise RuntimeError("做智能聲音失敗：" + enc.stderr.read().decode("utf-8", "replace")[-300:])
+
+
+def do_smart(a, b, off):
+    da, va, na = video_of(a)
+    _, vb, _ = video_of(b)
+    off = float(off)
+
+    def fn(report):
+        report(5, "讀 A 機的聲音…")
+        xa = pcm_full(va)
+        report(20, "讀 B 機的聲音…")
+        xb = pcm_full(vb, start=-off)                   # 對齊到 A 機時間
+        report(35, "比較兩台的收音品質…")
+        segs, fa, fb = plan_smart(*frame_feats(xa), *frame_feats(xb))
+        tot = sum(e - s for s, e, _ in segs) or 1
+        share = {k: round(sum(e - s for s, e, v in segs if v == k) / tot * 100) for k in ("A", "B", "mute")}
+        mid = uuid.uuid4().hex[:16]
+        d = WORK / mid
+        d.mkdir(parents=True)
+        report(55, "做出智能聲音…")
+        render_smart(va, vb, off, segs, d / "smart.m4a", report)
+        (d / "meta.json").write_text(json.dumps({"name": Path(na).stem + "_智能聲音.m4a", "file": "smart.m4a"},
+                                                ensure_ascii=False), encoding="utf-8")
+        return {"id": mid, "off": off, "share": share, "segs": [{"s": s, "e": e, "src": v} for s, e, v in segs],
+                "floor": {"A": round(fa, 1), "B": round(fb, 1)}}
     return fn
 
 
@@ -378,6 +579,8 @@ class H(BaseHTTPRequestHandler):
                 targets = b.get("targets") or [{"id": b["id"], "srt": b["srt"], "video": bool(b.get("video"))}]
                 job = new_job("export", do_export(targets, b.get("size", "中"), b.get("margin", 24)))
                 return self.send_json(job)
+            if p == "/api/smart":
+                return self.send_json(new_job("smart", do_smart(b["a"], b["b"], b.get("off", 0))))
             if p == "/api/sync":
                 return self.send_json(new_job("sync", do_sync(b["a"], b["b"])))
             if p == "/api/open-folder":
