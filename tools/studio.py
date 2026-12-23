@@ -389,38 +389,61 @@ def ensure_font(report):
     tmp.replace(FONT_FILE)
 
 
-def do_export(targets, size, margin):
-    """targets: [{id, srt, video(bool), label, audio: {id, delta} 或 None}]，每台各輸出一份。"""
-    OUT.mkdir(exist_ok=True)
+def project_dir(name):
+    """每支影片一個資料夾：輸出／影片名稱／"""
+    d = OUT / safe_name(Path(name).stem)
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def do_save_srt(vid, srt, label="", project=None):
+    d, _, name = video_of(vid)
+    stem = Path(name).stem + (f"_{label}" if label else "")
+    out = project_dir(video_of(project)[2] if project else name) / f"{safe_name(stem)}_字幕.srt"
+    out.write_text(srt, encoding="utf-8-sig")
+    (d / "subs.srt").write_text(srt, encoding="utf-8")
+    return out
+
+
+def do_export(targets, size, margin, project=None):
+    """targets: [{id, srt, video(含字幕), clean(無字幕), label, audio: {id, delta} 或 None}]，每台各輸出一份。
+    檔案放在 輸出／A 機影片名稱／ 裡。"""
+    OUT.mkdir(parents=True, exist_ok=True)
+    folder = project_dir(video_of(project or targets[0]["id"])[2])
     plan, used = [], set()
     for t in targets:
         d, video, name = video_of(t["id"])
-        stem = Path(name).stem
+        stem = safe_name(Path(name).stem)
         if stem in used:
             stem += "_" + (t.get("label") or "2")
         used.add(stem)
-        srt_out = OUT / f"{stem}_字幕.srt"
+        srt_out = folder / f"{stem}_字幕.srt"
         srt_out.write_text(t["srt"], encoding="utf-8-sig")
         (d / "subs.srt").write_text(t["srt"], encoding="utf-8")
         plan.append((t, d, video, stem, srt_out))
 
     def fn(report):
-        result = {"files": [], "folder": str(OUT)}
-        vids = [x for x in plan if x[0].get("video")]
+        result = {"files": [], "folder": str(folder)}
+        jobs_ = [(x, True) for x in plan if x[0].get("video")] + [(x, False) for x in plan if x[0].get("clean")]
         for t, d, video, stem, srt_out in plan:
-            result["files"].append({"label": t.get("label") or "", "kind": "srt", "url": f"/download/{srt_out.name}"})
-        if vids:
+            result["files"].append({"label": t.get("label") or "", "kind": "srt", "url": dl_url(srt_out)})
+        if any(w for _, w in jobs_):
             ensure_font(report)
-        for i, (t, d, video, stem, srt_out) in enumerate(vids):
-            part = lambda pct, msg, i=i: report((i * 100 + pct) / len(vids), (f"{t['label']}：" if t.get("label") else "") + msg)
-            url = burn(d, video, stem, t.get("audio"), size, margin, part)
-            result["files"].append({"label": t.get("label") or "", "kind": "video", "url": url})
+        for i, ((t, d, video, stem, srt_out), with_subs) in enumerate(jobs_):
+            tag = (f"{t['label']}" if t.get("label") else "") + ("含字幕" if with_subs else "無字幕")
+            part = lambda pct, msg, i=i, tag=tag: report((i * 100 + pct) / len(jobs_), f"{tag}：{msg}")
+            out = burn(d, video, folder / f"{stem}_{'含字幕' if with_subs else '無字幕'}.mp4", t.get("audio"),
+                       size, margin, part, with_subs)
+            result["files"].append({"label": t.get("label") or "", "kind": "video" if with_subs else "clean", "url": dl_url(out)})
         return result
     return fn
 
 
-def burn(d, video, stem, audio, size, margin, report):
-        mp4_out = OUT / f"{stem}_含字幕.mp4"
+def dl_url(path):
+    return "/download/" + urllib.parse.quote(Path(path).relative_to(OUT).as_posix())
+
+
+def burn(d, video, mp4_out, audio, size, margin, report, with_subs=True):
         total = duration_of(video) or 1
         fonts_rel = os.path.relpath(FONTS, d).replace("\\", "/")
         style = (f"FontName=Noto Sans TC,FontSize={SIZES.get(size, 20)},Bold=1,PrimaryColour=&H00FFFFFF,"
@@ -434,11 +457,14 @@ def burn(d, video, stem, audio, size, margin, report):
             cmd += (["-ss", f"{delta:.3f}"] if delta > 0 else []) + ["-i", str(apath)]
             af = (f"adelay={round(-delta * 1000)}:all=1," if delta < 0 else "") + "apad"   # 主要聲音較晚開始：前面補靜音
             amap = ["-map", "0:v:0", "-map", "1:a:0", "-af", af, "-shortest"]
-        cmd += ["-vf", f"subtitles=subs.srt:charenc=UTF-8:fontsdir={fonts_rel}:force_style='{style}'", *amap,
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+        if with_subs:
+            vcodec = ["-vf", f"subtitles=subs.srt:charenc=UTF-8:fontsdir={fonts_rel}:force_style='{style}'",
+                      "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
+        else:
+            vcodec = ["-c:v", "copy"]                     # 沒字幕：畫面直接複製，不重新壓縮，很快
+        cmd += [*amap, *vcodec, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
                 "-progress", "pipe:1", "-nostats", tmp.name]
-        report(2, "開始把字幕燒進影片…")
+        report(2, "開始把字幕燒進影片…" if with_subs else "開始輸出沒字幕的影片…")
         p = subprocess.Popen(cmd, cwd=d, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                              encoding="utf-8", errors="replace")
         err = []
@@ -454,7 +480,7 @@ def burn(d, video, stem, audio, size, margin, report):
         if p.wait() != 0:
             raise RuntimeError("ffmpeg 輸出失敗：" + "".join(err[-5:]).strip()[-300:])
         shutil.move(str(tmp), mp4_out)
-        return f"/download/{mp4_out.name}"
+        return mp4_out
 
 
 def open_folder(path):
@@ -543,8 +569,9 @@ class H(BaseHTTPRequestHandler):
                 _, video, _ = video_of(p.split("/")[2])
                 return self.send_file(video)
             if p.startswith("/download/"):
-                f = OUT / Path(p[len("/download/"):]).name
-                if f.exists():
+                rel = p[len("/download/"):]                      # p 已經解碼過
+                f = (OUT / rel).resolve()
+                if f.is_file() and OUT.resolve() in f.parents:      # 只給輸出資料夾裡面的檔案
                     return self.send_file(f, f.name)
             self.send_error(404)
         except FileNotFoundError as e:
@@ -577,14 +604,21 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json(job)
             if p == "/api/export":
                 targets = b.get("targets") or [{"id": b["id"], "srt": b["srt"], "video": bool(b.get("video"))}]
-                job = new_job("export", do_export(targets, b.get("size", "中"), b.get("margin", 24)))
+                job = new_job("export", do_export(targets, b.get("size", "中"), b.get("margin", 24), b.get("project")))
                 return self.send_json(job)
+            if p == "/api/save-srt":
+                out = do_save_srt(b["id"], b["srt"], b.get("label") or "", b.get("project"))
+                return self.send_json({"ok": True, "path": str(out), "folder": str(out.parent)})
             if p == "/api/smart":
                 return self.send_json(new_job("smart", do_smart(b["a"], b["b"], b.get("off", 0))))
             if p == "/api/sync":
                 return self.send_json(new_job("sync", do_sync(b["a"], b["b"])))
             if p == "/api/open-folder":
-                open_folder(DATA if b.get("which") == "data" else OUT)
+                which = b.get("which")
+                target = DATA if which == "data" else OUT
+                if which == "project" and b.get("id"):
+                    target = project_dir(video_of(b["id"])[2])
+                open_folder(target)
                 return self.send_json({"ok": True})
             self.send_error(404)
         except FileNotFoundError as e:

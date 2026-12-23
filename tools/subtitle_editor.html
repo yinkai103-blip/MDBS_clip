@@ -213,8 +213,10 @@ dialog h3{margin:0 0 4px;font-size:19px}
     <button class="mi" data-act="openVideo" role="menuitem">開啟影片…<kbd>Ctrl O</kbd></button>
     <button class="mi" data-act="addB" role="menuitem" data-need="b">加入 B 機影片（雙機）…</button>
     <button class="mi" data-act="importSrt" role="menuitem">匯入 SRT 字幕…<kbd>Ctrl I</kbd></button>
+    <button class="mi" data-act="saveSrt" role="menuitem" data-need="subs">儲存 SRT 字幕檔<kbd>Ctrl S</kbd></button>
     <hr>
     <button class="mi" data-act="export" role="menuitem">輸出…<kbd>Ctrl E</kbd></button>
+    <button class="mi" data-act="projFolder" role="menuitem" data-only="studio" data-need="vid">打開這支影片的資料夾</button>
     <button class="mi" data-act="outFolder" role="menuitem" data-only="studio">打開「輸出」資料夾</button>
     <button class="mi" data-act="dataFolder" role="menuitem" data-only="studio">打開「專有名詞」資料夾</button>
     <hr>
@@ -354,13 +356,16 @@ dialog h3{margin:0 0 4px;font-size:19px}
  <h3>輸出</h3>
  <div class="msg">勾選要輸出的檔案。</div>
  <label class="opt"><input type="checkbox" id="oSrt" checked><span><b>字幕檔（SRT）</b><small>可以上傳 YouTube，或給剪輯軟體使用。</small></span></label>
- <label class="opt" id="oVidBox"><input type="checkbox" id="oVid"><span><b>影片＋字幕（MP4）</b><small id="oVidTip">把字幕直接燒進畫面，任何播放器都看得到。影片越長，輸出越久。</small></span></label>
+ <label class="opt" id="oVidBox"><input type="checkbox" id="oVid" checked><span><b>含字幕的影片（MP4）</b><small id="oVidTip">把字幕直接燒進畫面，任何播放器都看得到。影片越長，輸出越久。</small></span></label>
+ <label class="opt" id="oCleanBox"><input type="checkbox" id="oClean"><span><b>沒字幕的影片（MP4）</b><small>畫面不重新壓縮，很快。雙機或智能聲音時會換上選好的聲音。</small></span></label>
  <div id="oCams" hidden>
-  <label class="opt"><input type="checkbox" id="oVidA" checked><span><b>A 機：影片＋字幕（MP4）</b><small id="oNameA"></small></span></label>
-  <label class="opt"><input type="checkbox" id="oVidB" checked><span><b>B 機：影片＋字幕（MP4）</b><small id="oNameB"></small></span></label>
-  <label class="field" style="margin-top:8px">影片的聲音<select id="oAudio"><option value="main" selected>兩支都用主要聲音</option><option value="own">各自用原本的聲音</option></select></label>
-  <div class="msg" style="margin-top:4px">字幕檔（SRT）也會兩台各出一份，時間已經各自對好。</div>
+  <div class="row" style="margin-top:10px;gap:16px"><span class="msg">要輸出哪幾台：</span>
+   <label><input type="checkbox" id="oCamA" checked> A 機 <small id="oNameA" class="msg"></small></label>
+   <label><input type="checkbox" id="oCamB" checked> B 機 <small id="oNameB" class="msg"></small></label></div>
+  <label class="field" style="margin-top:8px">影片的聲音<select id="oAudio"><option value="main" selected>都用主要聲音</option><option value="own">各自用原本的聲音</option></select></label>
+  <div class="msg" style="margin-top:4px">字幕檔（SRT）兩台各出一份，時間已經各自對好。</div>
  </div>
+ <div id="oWhere" class="msg" style="margin-top:10px"></div>
  <div class="row" style="margin-top:12px">
   <label class="field">字的大小<select id="fSize"><option>小</option><option selected>中</option><option>大</option></select></label>
   <label class="field">離底部<select id="fMargin"><option value="14">貼近底部</option><option value="24" selected>一般</option><option value="40">高一點</option></select></label>
@@ -889,6 +894,15 @@ async function syncB() {
   else { mediaB.off = j.result.off; mediaB.ok = j.result.ok; toast(j.result.ok ? 'B 機已自動對齊' : '自動對齊沒把握，請確認後微調'); }
   smartStale(); camsUi(); store(); if (view === 'B') { const t = now(); seek(t); }
 }
+/* ---------- 儲存 SRT ---------- */
+async function saveSrt() {
+  if (!subs.length) { toast('還沒有字幕可以存'); return; }
+  if (!studio || !media?.id) { await saveLocal((name || '字幕') + '_字幕.srt', writeSrt()); return; }
+  const r = await api('/api/save-srt', { id: media.id, srt: writeSrt() }).catch(() => ({}));
+  if (mediaB) await api('/api/save-srt', { id: mediaB.id, srt: writeSrt(offOf('B')), label: mediaB.name === media.name ? 'B機' : '', project: media.id }).catch(() => {});
+  toast(r.ok ? '已存檔：' + r.path : '存檔失敗，請確認工作室視窗沒有關掉');
+}
+
 /* ---------- 確認視窗 ---------- */
 function ask(title, msg, ok, danger) {
   return new Promise(res => {
@@ -923,6 +937,8 @@ async function newProject() {
 const ACTS = {
   openVideo: pickVideo, importSrt: pickSrt, addB: () => $('fileB').click(),
   export: () => $('exportBtn').click(),
+  saveSrt,
+  projFolder: () => { if (media?.id) api('/api/open-folder', { which: 'project', id: media.id }); },
   outFolder: () => { api('/api/open-folder', {}); toast('已打開「輸出」資料夾'); },
   dataFolder: () => { api('/api/open-folder', { which: 'data' }); toast('已打開專有名詞資料夾，改完重新產生字幕就會用到'); },
   newProject, gen: openGen, revert, clear: clearSubs,
@@ -933,7 +949,7 @@ const ACTS = {
   viewFollow: () => { $('follow').checked = !$('follow').checked; },
 };
 function menuState(pop) {
-  const ok = { b: !!(studio && media?.id), gen: !!studio, orig: !!orig && orig !== snap(), subs: !!subs.length, undo: !!hist.length, redo: !!fut.length, edit: !!subs.length && !locked };
+  const ok = { vid: !!(studio && media?.id), b: !!(studio && media?.id), gen: !!studio, orig: !!orig && orig !== snap(), subs: !!subs.length, undo: !!hist.length, redo: !!fut.length, edit: !!subs.length && !locked };
   pop.querySelectorAll('.mi').forEach(b => {
     if (b.dataset.only) b.hidden = !studio;
     if (b.dataset.need) b.disabled = !ok[b.dataset.need];
@@ -973,37 +989,41 @@ window.claude?.use?.('downloads').then(d => dl = d).catch(() => {});
 $('exportBtn').onclick = () => {
   if (!subs.length) { toast('還沒有字幕可以輸出'); return; }
   const canVid = !!(studio && media?.id);
-  $('oVidBox').classList.toggle('off', !canVid); $('oVid').disabled = !canVid; if (!canVid) $('oVid').checked = false;
-  $('oVidTip').textContent = canVid ? '把字幕直接燒進畫面，任何播放器都看得到。影片越長，輸出越久。' : (studio ? '要先選擇影片才能輸出。' : '網頁版不能輸出影片，請用本機的「字幕工作室」。');
+  for (const id of ['oVid', 'oClean']) { $(id).disabled = !canVid; if (!canVid) $(id).checked = false; $(id + 'Box').classList.toggle('off', !canVid); }
+  $('oVidTip').textContent = canVid ? '把字幕直接燒進畫面，任何播放器都看得到。影片越長，輸出越久。' : (studio ? '要先選擇影片才能輸出影片。' : '網頁版不能輸出影片，請用本機的「字幕工作室」。');
   const two = canVid && !!mediaB;
-  $('oCams').hidden = !two; $('oVidBox').hidden = two;
-  if (two) { $('oNameA').textContent = media.name; $('oNameB').textContent = mediaB.name; $('oAudio').options[0].textContent = `兩支都用主要聲音（${mainCam === 'S' ? '✨ 智能' : mainCam + ' 機'}）`; }
+  $('oCams').hidden = !two;
+  if (two) { $('oNameA').textContent = media.name; $('oNameB').textContent = mediaB.name; $('oAudio').options[0].textContent = `都用主要聲音（${mainCam === 'S' ? '✨ 智能' : mainCam + ' 機'}）`; }
+  $('oWhere').textContent = canVid ? `檔案會放在：字幕工作室／輸出／${media.name.replace(/\.[^.]+$/, '')}／` : '';
   $('expProg').hidden = true; $('expDone').hidden = true; $('expGo').disabled = false; $('exp').showModal();
 };
 $('expClose').onclick = () => $('exp').close();
 $('expGo').onclick = async () => {
   const two = !$('oCams').hidden;
-  const wantSrt = $('oSrt').checked, wantVid = two ? ($('oVidA').checked || $('oVidB').checked) : $('oVid').checked;
-  if (!wantSrt && !wantVid) { toast('至少勾一個'); return; }
+  const wantSrt = $('oSrt').checked, wantVid = $('oVid').checked, wantClean = $('oClean').checked;
+  if (!wantSrt && !wantVid && !wantClean) { toast('至少勾一個'); return; }
   const fn = (name || '字幕') + '_字幕.srt', txt = writeSrt();
   if (!studio || !media?.id) { await saveLocal(fn, txt); $('exp').close(); return; }
+  const cams = two ? ['A', 'B'].filter(c => $('oCam' + c).checked) : ['A'];
+  if (!cams.length) { toast('至少選一台'); return; }
   $('expGo').disabled = true; $('expProg').hidden = false; $('expBar').style.width = '0'; $('expMsg').textContent = '準備中…';
-  const cams = two ? ['A', 'B'] : ['A'], useMain = two && $('oAudio').value === 'main';
+  const useMain = (two || mainCam === 'S') && (!two || $('oAudio').value === 'main');
   const mid = mainId();
   const targets = cams.map(c => ({
     id: c === 'B' ? mediaB.id : media.id, label: two ? c + ' 機' : '', srt: writeSrt(offOf(c)),
-    video: two ? $('oVid' + c).checked : wantVid,
+    video: wantVid, clean: wantClean,
     audio: useMain && c !== mainCam ? { id: mid, delta: offOf(c) - offOf(mainCam) } : null,
-  })).filter(t => wantSrt || t.video);
-  const job = await api('/api/export', { targets, size: $('fSize').value, margin: +$('fMargin').value });
+  }));
+  const job = await api('/api/export', { targets, project: media.id, size: $('fSize').value, margin: +$('fMargin').value });
   const j = job.id ? await poll(job.id, 'expBar', 'expMsg') : { state: 'error', msg: job.error };
   $('expGo').disabled = false;
   if (j.state !== 'done') { $('expMsg').textContent = j.msg; return; }
-  $('expBar').style.width = '100%'; $('expMsg').textContent = '完成！檔案放在「輸出」資料夾。';
+  $('expBar').style.width = '100%'; $('expMsg').textContent = '完成！檔案放在：' + j.result.folder;
   const d = $('expDone'); d.innerHTML = ''; d.hidden = false;
   const link = (href, label) => { const a = document.createElement('a'); a.href = href; a.textContent = label; a.style.color = '#c4b5fd'; a.download = ''; d.appendChild(a); };
-  for (const f of j.result.files) if (f.kind === 'video' || wantSrt) link(f.url, (f.label ? f.label + ' ' : '') + (f.kind === 'video' ? '下載影片' : '下載字幕檔'));
-  const ob = document.createElement('button'); ob.textContent = '打開輸出資料夾'; ob.onclick = () => api('/api/open-folder', {}); d.appendChild(ob);
+  const kinds = { srt: '下載字幕檔', video: '下載含字幕影片', clean: '下載沒字幕影片' };
+  for (const f of j.result.files) if (f.kind !== 'srt' || wantSrt) link(f.url, (f.label ? f.label + ' ' : '') + kinds[f.kind]);
+  const ob = document.createElement('button'); ob.textContent = '打開這支影片的資料夾'; ob.onclick = () => api('/api/open-folder', { which: 'project', id: media.id }); d.appendChild(ob);
 };
 async function saveLocal(fn, txt) {
   if (dl) { try { await dl.save({ filename: fn, data: new Blob([txt], { type: 'application/x-subrip' }) }); toast('已存檔'); return; } catch (e) {} }
@@ -1023,7 +1043,7 @@ addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (document.querySelector('.menu.open')) { if (k === 'escape') closeMenus(); return; }
-  if (mod && !e.shiftKey && !e.altKey) { const f = { o: pickVideo, i: pickSrt, e: () => $('exportBtn').click(), g: openGen }[k]; if (f) { e.preventDefault(); f(); return; } }
+  if (mod && !e.shiftKey && !e.altKey) { const f = { o: pickVideo, i: pickSrt, s: saveSrt, e: () => $('exportBtn').click(), g: openGen }[k]; if (f) { e.preventDefault(); f(); return; } }
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
   if (mod || e.altKey) return;
