@@ -175,9 +175,11 @@ def do_transcribe(vid, show, model, lang, teachers=()):
     d, video, _ = video_of(vid)
 
     def fn(report):
-        words = []
-        subs = A.transcribe(video, show or None, model, lang, lambda stage, pct, msg: report(pct, msg), words, teachers)
+        words, raw = [], []
+        subs = A.transcribe(video, show or None, model, lang, lambda stage, pct, msg: report(pct, msg), words, teachers, raw)
         A.write_srt(subs, d / "auto.srt")
+        (d / "raw.json").write_text(json.dumps({"model": model, "show": show, "teachers": list(teachers), "lines": raw,
+                                                "at": time.strftime("%Y-%m-%dT%H:%M")}, ensure_ascii=False), encoding="utf-8")
         (d / "words.json").write_text(json.dumps({"model": model, "words": words}, ensure_ascii=False), encoding="utf-8")
         return {"subs": [{"s": s, "e": e, "t": t} for s, e, t in subs]}
     return fn
@@ -836,9 +838,16 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/check":
                 return self.send_json({"items": check_subs(b.get("subs") or [], b.get("show") or "", tuple(b.get("teachers") or ()))})
             if p == "/api/learn":
+                raw = None
+                if b.get("src") == "ai":                 # 這支是 AI 產生的：附上套規則前的辨識原稿
+                    try:
+                        rp = video_of(b.get("id") or "")[0] / "raw.json"
+                        raw = json.loads(rp.read_text(encoding="utf-8")).get("lines") if rp.exists() else None
+                    except Exception:
+                        raw = None
                 n = learn.save_video(paths.LEARN, b.get("id") or "", b.get("name") or "", b.get("show") or "",
                                      b.get("teachers") or [], b.get("src") or "", b.get("orig") or [], b.get("final") or [],
-                                     srt=b.get("srt") or "")
+                                     srt=b.get("srt") or "", raw=raw)
                 return self.send_json({"n": n})
             if p == "/api/learn-event":
                 learn.add_event(paths.LEARN, {k: b.get(k) for k in ("kind", "found", "fix", "rule", "type", "show", "teachers", "video", "name", "near")})

@@ -159,7 +159,7 @@ def write_srt(subs, path):
 _models = {}
 
 
-def transcribe(video, show=None, model_name="large-v3-turbo", lang="zh", progress=None, words_out=None, teachers=()):
+def transcribe(video, show=None, model_name="large-v3-turbo", lang="zh", progress=None, words_out=None, teachers=(), raw_out=None):
     """辨識影片，回傳 [[開始秒, 結束秒, 文字], ...]。progress(stage, pct, msg) 會被呼叫回報進度。"""
     progress = progress or (lambda *a: None)
     from faster_whisper import WhisperModel
@@ -187,7 +187,10 @@ def transcribe(video, show=None, model_name="large-v3-turbo", lang="zh", progres
     progress("done", 100, "辨識完成")
     if words_out is not None:                        # 順剪要用的逐字時間（轉成繁體）
         words_out += [(round(s, 3), round(e, 3), conv(t)) for s, e, t in words]
-    return finish(to_lines(words), load_rules(show, teachers), conv)
+    lines = to_lines(words)
+    if raw_out is not None:                          # 辨識原稿：只轉繁體，不套錯字規則（量測規則省了多少工用）
+        raw_out += [t for _, _, t in finish(lines, [], conv)]
+    return finish(lines, load_rules(show, teachers), conv)
 
 
 def main():

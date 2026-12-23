@@ -59,15 +59,18 @@ def safe(name):
     return re.sub(r'[\\/:*?"<>|\s]+', "_", name or "影片")[:80]
 
 
-def save_video(folder, video, name, show, teachers, src, orig, final, by=None, srt=""):
+def save_video(folder, video, name, show, teachers, src, orig, final, by=None, srt="", raw=None):
     """寫入（或覆蓋）這支影片的學習紀錄，回傳記到幾筆。定稿字幕另存一份到「字幕」資料夾（誤傷測試用）。"""
     if srt and final:
         d = folder / "字幕"
         d.mkdir(parents=True, exist_ok=True)
         tag = f"{show or '未分類'}_{safe(name)}_{(video or '')[:8]}"
         (d / f"{tag}.srt").write_text(srt, encoding="utf-8")
-        (d / f"{tag}.json").write_text(json.dumps({"show": show, "teachers": list(teachers or []), "src": src,
-                                                   "at": time.strftime("%Y-%m-%dT%H:%M")}, ensure_ascii=False), encoding="utf-8")
+        meta = {"show": show, "teachers": list(teachers or []), "src": src, "video": video,
+                "at": time.strftime("%Y-%m-%dT%H:%M"),
+                "auto": list(orig or []),                # AI 稿（已套自動改規則、人工改之前）
+                "raw": list(raw) if raw else None}       # 辨識原稿（套規則之前；只有 AI 產生的才有）
+        (d / f"{tag}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
     ch = changes(orig, final)
     rec = {"video": video, "name": name, "show": show, "teachers": list(teachers or []), "src": src,
            "by": by or socket.gethostname(), "at": time.strftime("%Y-%m-%dT%H:%M"), "changes": ch}
