@@ -119,7 +119,25 @@ body.locked .tl-edit{opacity:.35;pointer-events:none}
 #tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;min-height:36px;color:var(--mute)}
 #tabs button.on{color:var(--ink);border-bottom-color:var(--sel)}
 #nChk:not(:empty){background:var(--warn);color:#fff;border-radius:99px;padding:0 7px;font-size:12px}
-body.chkOn #sideHead,body.chkOn #list,body.chkOn #noSubs,body.chkOn #fEmpty{display:none!important}
+body.chkOn #sideHead,body.chkOn #list,body.chkOn #noSubs,body.chkOn #fEmpty,body.cutOn #sideHead,body.cutOn #list,body.cutOn #noSubs,body.cutOn #fEmpty{display:none!important}
+#nCut:not(:empty){background:var(--p3);color:var(--ink);border-radius:99px;padding:0 7px;font-size:12px}
+#cutp{display:flex;flex-direction:column;min-height:0;flex:1}
+#cutHead{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+#cutHead button{min-height:34px;font-size:13px}
+#cutList{overflow:auto;flex:1}
+.cu{display:grid;grid-template-columns:26px 1fr auto;gap:2px 8px;align-items:start;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.cu:hover{background:var(--p2)}
+.cu.off{opacity:.55}
+.cu input{margin-top:4px;width:18px;height:18px;accent-color:var(--warn)}
+.cuh{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mute)}
+.cut-t{font-size:14px;margin-top:2px}
+.cu.on .cut-t{text-decoration:line-through;text-decoration-color:var(--warn)}
+.cu small{font-size:12px;color:var(--mute)}
+.cu button{min-height:30px;font-size:12px;padding:0 10px}
+.t-口頭禪{color:#fbbf24;border-color:#fbbf2455}.t-NG{color:#ff9d9d;border-color:#ff9d9d55}.t-沒辨識到的聲音{color:#93c5fd;border-color:#93c5fd55}.t-手動{color:var(--ink);border-color:var(--line)}
+#cutsEl{position:absolute;left:0;top:22px;bottom:0;width:100%;pointer-events:none;z-index:3}
+#cutsEl i{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,#ff4d4d55 0 5px,#ff4d4d22 5px 10px);border-left:1px solid #ff6b6b;border-right:1px solid #ff6b6b}
+#cutsEl i.off{background:none;border-style:dashed;border-color:#ff6b6b66}
 #chk{display:flex;flex-direction:column;min-height:0;flex:1}
 #chkHead{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
 #chkHead .sp{flex:1}#chkHead button{min-height:34px;font-size:13px}
@@ -252,6 +270,15 @@ dialog h3{margin:0 0 4px;font-size:19px}
     <button class="mi" data-act="revert" role="menuitem" data-need="orig">回到初始字幕（剛產生／載入時）</button>
     <button class="mi danger" data-act="clear" role="menuitem" data-need="subs">清除全部字幕</button>
    </div></div>
+  <div class="menu"><button class="mb" aria-haspopup="true" aria-expanded="false">剪輯</button>
+   <div class="pop" role="menu">
+    <button class="mi" data-act="roughcut" role="menuitem" data-need="vid">✨ AI 智能順剪（找口頭禪、NG 重講）…</button>
+    <button class="mi" data-act="cutSel" role="menuitem" data-need="subs">把選中這條字幕的片段剪掉</button>
+    <hr>
+    <button class="mi chk" data-act="cutPrev" role="menuitemcheckbox">預覽時跳過剪掉的地方</button>
+    <button class="mi" data-act="cutPane" role="menuitem">打開順剪清單</button>
+    <button class="mi danger" data-act="cutClear" role="menuitem" data-need="cuts">清除順剪清單</button>
+   </div></div>
   <div class="menu"><button class="mb" aria-haspopup="true" aria-expanded="false">編輯</button>
    <div class="pop" role="menu">
     <button class="mi" data-act="undo" role="menuitem" data-need="undo">復原<kbd>Ctrl Z</kbd></button>
@@ -334,7 +361,16 @@ dialog h3{margin:0 0 4px;font-size:19px}
  </section>
 
  <section id="side">
-  <div id="tabs" role="tablist"><button id="tabList" class="on" role="tab">字幕列表</button><button id="tabChk" role="tab">錯字檢查 <span id="nChk" class="num"></span></button></div>
+  <div id="tabs" role="tablist"><button id="tabList" class="on" role="tab">字幕列表</button><button id="tabChk" role="tab">錯字檢查 <span id="nChk" class="num"></span></button><button id="tabCut" role="tab">順剪 <span id="nCut" class="num"></span></button></div>
+  <div id="cutp" hidden>
+   <div id="cutHead">
+    <div class="row" style="gap:8px"><button id="cutRun" class="pri">✨ AI 智能順剪</button><label class="msg" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cutPrev" checked> 預覽時跳過剪掉的地方</label></div>
+    <div id="cutSum" class="msg"></div>
+    <div id="cutProg" hidden><div class="bar"><i id="cutBar"></i></div><div id="cutMsg" class="msg" style="margin-top:4px"></div></div>
+    <div class="row" style="gap:6px"><button id="cutAll">全部勾選</button><button id="cutNone">全部取消</button><span class="msg">勾選的會剪掉；點一筆可以跳過去聽</span></div>
+   </div>
+   <div id="cutList"></div>
+  </div>
   <div id="chk" hidden>
    <div id="chkHead"><span id="chkSum" class="msg"></span><span class="sp"></span><button id="chkAll" title="只套用確定是錯字的那一類，「待確認」還是要你一條一條看">全部接受「錯字」</button><button id="chkRe">重新檢查</button></div>
    <div id="chkList"></div>
@@ -371,7 +407,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
   <label>縮放 <input type="range" id="zoom" min="20" max="300" value="90" aria-label="時間軸縮放"></label>
   <span>拖中間移動，拖兩側改長短；按住 Alt 暫時不吸附</span>
  </div>
- <div id="track"><div id="tlEmpty">產生或載入字幕後，字幕塊會出現在這裡</div><div id="inner"><canvas id="ruler"></canvas><div id="aud" hidden></div><div id="blocks"></div><div id="snap"></div><div id="head"></div></div></div>
+ <div id="track"><div id="tlEmpty">產生或載入字幕後，字幕塊會出現在這裡</div><div id="inner"><canvas id="ruler"></canvas><div id="aud" hidden></div><div id="cutsEl"></div><div id="blocks"></div><div id="snap"></div><div id="head"></div></div></div>
  <div id="help">
   <span><kbd>空白</kbd> 播放／暫停</span><span><kbd>←</kbd><kbd>→</kbd> 前後 1 秒</span><span><kbd>↑</kbd><kbd>↓</kbd> 上／下一條</span>
   <span><kbd>A</kbd> 左切 <kbd>S</kbd> 右切 <kbd>D</kbd> 往右補滿</span><span><kbd>M</kbd> 標記 <kbd>N</kbd> 下一個標記</span>
@@ -385,6 +421,8 @@ dialog h3{margin:0 0 4px;font-size:19px}
  <label class="opt"><input type="checkbox" id="oSrt" checked><span><b>字幕檔（SRT）</b><small>可以上傳 YouTube，或給剪輯軟體使用。</small></span></label>
  <label class="opt" id="oVidBox"><input type="checkbox" id="oVid" checked><span><b>含字幕的影片（MP4）</b><small id="oVidTip">把字幕直接燒進畫面，任何播放器都看得到。影片越長，輸出越久。</small></span></label>
  <label class="opt" id="oCleanBox"><input type="checkbox" id="oClean"><span><b>沒字幕的影片（MP4）</b><small>畫面不重新壓縮，很快。雙機或智能聲音時會換上選好的聲音。</small></span></label>
+ <label class="opt" id="oCutBox" hidden><input type="checkbox" id="oCut" checked><span><b id="oCutT">輸出順剪版</b><small>照「順剪」清單剪掉勾選的片段，字幕時間會自動對好。不勾就輸出沒剪的原版。</small>
+  <span id="oFollowBox" hidden style="display:block;margin-top:6px"><label class="field">雙機畫面<select id="oFollow"><option value="clear" selected>跟著說話的人切：聲音清楚的那台（每台拍自己麥克風的人）</option><option value="reverse">跟著說話的人切：反過來（交叉拍攝）</option><option value="A">固定 A 機</option><option value="B">固定 B 機</option></select></label></span></span></label>
  <div id="oCams" hidden>
   <div class="row" style="margin-top:10px;gap:16px"><span class="msg">要輸出哪幾台：</span>
    <label><input type="checkbox" id="oCamA" checked> A 機 <small id="oNameA" class="msg"></small></label>
@@ -492,7 +530,7 @@ function setList(hide) {
   if (typeof renderTl === 'function' && subs.length) { renderTl(); tick(true); }
 }
 function store() {
-  const d = { subs, name, sel, media, locked, mediaB, mainCam, view, orig };
+  const d = { subs, name, sel, media, locked, mediaB, mainCam, view, orig, cuts, cutPrev: $('cutPrev').checked };
   try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
   if (typeof schedCheck === 'function') schedCheck();
   window.claude?.hot?.snapshot?.(() => d);
@@ -652,7 +690,7 @@ function showGap() {
 function flash(i) { for (const el of [rowEl(i), blocksEl.children[i]]) if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } }
 
 /* ---------- 時間軸 ---------- */
-function renderTl() { inner.style.width = Math.ceil(dur() * pps) + 'px'; renderBlocks(); drawRuler(); renderAud(); }
+function renderTl() { inner.style.width = Math.ceil(dur() * pps) + 'px'; renderBlocks(); drawRuler(); renderAud(); renderCutsTl(); }
 function renderBlocks() {
   blocksEl.innerHTML = subs.map((u, i) => `<div class="b${u.m ? ' mk' : ''}" data-i="${i}" style="left:${u.s * pps}px;width:${Math.max(4, (u.e - u.s) * pps)}px" title="${esc(u.t)}">${esc(u.t)}</div>`).join('');
   mark(true);
@@ -789,7 +827,7 @@ async function openVideo(f) {
   if (!subs.length || name === '範例字幕') name = f.name.replace(/\.[^.]+$/, '');
   if (!studio) { media = { name: f.name }; stepper(); store(); toast('影片已載入'); return; }
   if (media?.id && media.name === f.name) { stepper(); toast('影片已載入'); return; }
-  media = null; mediaB = null; mainCam = 'A'; view = 'A'; camsUi(); stepper();
+  media = null; mediaB = null; mainCam = 'A'; view = 'A'; cuts = []; camsUi(); stepper();
   $('upProg').hidden = false; $('gen').disabled = true; $('upMsg').textContent = '把影片放進工作室…'; $('upBar').style.width = '0';
   await new Promise(res => {
     const x = new XMLHttpRequest(); x.open('POST', '/api/upload');
@@ -925,12 +963,15 @@ async function syncB() {
 /* ---------- 錯字檢查 ---------- */
 let chk = [], chkSkip = new Set(), chkT = 0, chkSeq = 0;
 const ckKey = c => c.i + '|' + c.found + '|' + (subs[c.i]?.t || '');
-function setTab(on) {
-  document.body.classList.toggle('chkOn', on); $('chk').hidden = !on;
-  $('tabChk').classList.toggle('on', on); $('tabList').classList.toggle('on', !on);
-  if (on) runCheck();
+function setTab(which) {            // 'list' | 'chk' | 'cut'（true＝錯字檢查，相容舊呼叫）
+  which = which === true ? 'chk' : which === false ? 'list' : which;
+  document.body.classList.toggle('chkOn', which === 'chk'); document.body.classList.toggle('cutOn', which === 'cut');
+  $('chk').hidden = which !== 'chk'; $('cutp').hidden = which !== 'cut';
+  $('tabChk').classList.toggle('on', which === 'chk'); $('tabList').classList.toggle('on', which === 'list'); $('tabCut').classList.toggle('on', which === 'cut');
+  if (which === 'chk') runCheck();
+  if (which === 'cut') drawCuts();
 }
-$('tabList').onclick = () => setTab(false); $('tabChk').onclick = () => setTab(true);
+$('tabList').onclick = () => setTab('list'); $('tabChk').onclick = () => setTab('chk'); $('tabCut').onclick = () => setTab('cut');
 function schedCheck() { if (!studio) return; clearTimeout(chkT); chkT = setTimeout(runCheck, 700); }
 async function runCheck() {
   if (!studio) { chk = []; drawCheck('網頁版不能檢查錯字，請用本機的「字幕工作室」。'); return; }
@@ -969,6 +1010,109 @@ $('chkAll').onclick = () => {
 $('chkRe').onclick = () => { chkSkip.clear(); runCheck(); };
 $('show').addEventListener('change', schedCheck);
 
+/* ---------- AI 智能順剪 ---------- */
+let cuts = [], listenCut = -1;
+const onCuts = () => cuts.filter(c => c.on);
+function keepRanges() {             // 不剪的部分（A 機時間）
+  const end = dur(), out = []; let t = 0;
+  for (const c of onCuts().sort((a, b) => a.s - b.s)) { if (c.s > t) out.push([t, Math.min(c.s, end)]); t = Math.max(t, c.e); }
+  if (t < end) out.push([t, end]);
+  return out.filter(([a, b]) => b - a > 0.02);
+}
+function mapCut(t, keep) {          // 原始時間 → 剪完的時間
+  let acc = 0;
+  for (const [a, b] of keep) { if (t < a) return acc; if (t <= b) return acc + t - a; acc += b - a; }
+  return acc;
+}
+function writeSrtCut() {
+  const keep = keepRanges(), out = [];
+  for (const u of subs) {
+    let kept = 0, first = null, last = null;
+    for (const [a, b] of keep) { const x = Math.max(a, u.s), y = Math.min(b, u.e); if (y > x) { kept += y - x; if (first == null) first = x; last = y; } }
+    if (!kept || kept / Math.max(0.01, u.e - u.s) < 0.3) continue;      // 大部分被剪掉的字幕就拿掉
+    out.push({ s: mapCut(first, keep), e: mapCut(last, keep), t: u.t });
+  }
+  return out.map((u, i) => `${i + 1}\n${srtTime(u.s)} --> ${srtTime(u.e)}\n${u.t}\n`).join('\n');
+}
+function camLine(mode) {            // 雙機：每段用哪一台的畫面 [[開始, 結束, 'A'|'B']]
+  if (!mediaB || mode === 'A' || mode === 'B') return [[0, dur(), mediaB && mode === 'B' ? 'B' : 'A']];
+  const segs = mediaB.smart?.segs || [], out = []; let cur = 'A';
+  for (const g of segs) {
+    let c = g.src === 'mute' ? cur : g.src; if (mode === 'reverse' && g.src !== 'mute') c = c === 'A' ? 'B' : 'A';
+    cur = c; if (out.length && out.at(-1)[2] === c) out.at(-1)[1] = g.e; else out.push([g.s, g.e, c]);
+  }
+  return out.length ? out : [[0, dur(), 'A']];
+}
+function shotList(mode) {
+  const line = camLine(mode), out = [];
+  for (const [a, b] of keepRanges()) for (const [x, y, c] of line) {
+    const s0 = Math.max(a, x), s1 = Math.min(b, y);
+    if (s1 - s0 > 0.02) { if (out.length && out.at(-1).cam === c && Math.abs(out.at(-1).e - s0) < 0.001) out.at(-1).e = s1; else out.push({ s: s0, e: s1, cam: c }); }
+  }
+  for (let i = 1; i < out.length; i++) if (out[i].e - out[i].s < 1.5 && out[i].cam !== out[i - 1].cam) out[i].cam = out[i - 1].cam;   // 太短的鏡頭不切
+  return out;
+}
+function cutStats() { const on = onCuts(); return { n: on.length, sec: on.reduce((a, c) => a + c.e - c.s, 0) }; }
+function drawCuts() {
+  const st = cutStats();
+  $('nCut').textContent = cuts.length ? st.n : '';
+  $('cutSum').textContent = !cuts.length ? (studio ? '按「✨ AI 智能順剪」，電腦會找出口頭禪、NG 重講和沒辨識到的聲音，列在這裡讓你確認。也可以在「剪輯」選單把選中的字幕片段剪掉。' : '網頁版不能做 AI 順剪，請用本機的「字幕工作室」。')
+    : `共 ${cuts.length} 筆建議，勾選 ${st.n} 處，會剪掉 ${st.sec.toFixed(1)} 秒` + (hasVid ? `（${fmt(dur())} → ${fmt(dur() - st.sec)}）` : '');
+  $('cutRun').disabled = !studio;
+  $('cutAll').disabled = $('cutNone').disabled = !cuts.length;
+  if (!$('cutp').hidden) $('cutList').innerHTML = cuts.map((c, i) => `<div class="cu ${c.on ? 'on' : 'off'}" data-i="${i}"><input type="checkbox" data-c="${i}" ${c.on ? 'checked' : ''} aria-label="剪掉這段">
+    <div><div class="cuh"><span class="num">${fmt(c.s)}–${fmt(c.e)}</span><span class="tag t-${c.why.split(' ')[0]}">${esc(c.why)}</span>${c.sure ? `<span>${esc(c.sure)}</span>` : ''}</div>
+    <div class="cut-t">${esc(c.text || '')}</div>${c.keep ? `<small>留下後面那次：${esc(c.keep)}</small>` : ''}</div>
+    <button data-play="${i}">▶ 聽聽看</button></div>`).join('');
+  renderCutsTl();
+}
+function renderCutsTl() {
+  $('cutsEl').innerHTML = cuts.map(c => `<i class="${c.on ? '' : 'off'}" style="left:${c.s * pps}px;width:${Math.max(2, (c.e - c.s) * pps)}px"></i>`).join('');
+}
+$('cutList').onclick = e => {
+  const cb = e.target.closest('[data-c]'), pl = e.target.closest('[data-play]'), row = e.target.closest('.cu');
+  if (cb) { cuts[+cb.dataset.c].on = cb.checked; store(); drawCuts(); return; }
+  if (pl) { const i = +pl.dataset.play, c = cuts[i]; listenCut = i; seek(Math.max(0, c.s - 1.5)); if (!playing()) toggle(); return; }
+  if (row) { const c = cuts[+row.dataset.i]; listenCut = +row.dataset.i; seek(Math.max(0, c.s - 0.5)); }
+};
+$('cutAll').onclick = () => { cuts.forEach(c => c.on = true); store(); drawCuts(); };
+$('cutNone').onclick = () => { cuts.forEach(c => c.on = false); store(); drawCuts(); };
+$('cutPrev').onchange = () => store();
+async function runRoughcut() {
+  if (!studio) { toast('網頁版不能做 AI 順剪'); return; }
+  if (!media?.id) { toast('先開啟影片'); pickVideo(); return; }
+  if (cuts.length && !await ask('重新分析順剪', '會用新的分析結果取代目前的順剪清單（你勾選、取消的設定會不見）。', '重新分析')) return;
+  setTab('cut');
+  $('cutRun').disabled = true; $('cutProg').hidden = false; $('cutBar').style.width = '0'; $('cutMsg').textContent = '準備中…';
+  const moff = offOf(mainCam);
+  const job = await api('/api/roughcut', { id: mainId(), show: $('show').value, model: $('model').value, lang: new URLSearchParams(location.search).get('lang') || 'zh' });
+  const j = job.id ? await poll(job.id, 'cutBar', 'cutMsg') : { state: 'error', msg: job.error };
+  $('cutRun').disabled = false; $('cutProg').hidden = true;
+  if (j.state !== 'done') { toast('順剪分析失敗：' + (j.msg || '')); return; }
+  cuts = j.result.cuts.map(c => ({ ...c, s: Math.max(0, c.s + moff), e: c.e + moff }));
+  store(); drawCuts();
+  const st = cutStats();
+  toast(cuts.length ? `找到 ${cuts.length} 筆，先勾了 ${st.n} 處（${st.sec.toFixed(1)} 秒），請逐筆確認` : '沒有找到口頭禪或 NG 重講');
+}
+$('cutRun').onclick = runRoughcut;
+function cutSel() {
+  const u = subs[sel]; if (!u) return;
+  cuts.push({ s: u.s, e: u.e, why: '手動', text: u.t, on: true }); cuts.sort((a, b) => a.s - b.s);
+  store(); drawCuts(); toast(`已把第 ${sel + 1} 條的片段加進順剪清單`);
+}
+async function cutClear() {
+  if (!cuts.length || !await ask('清除順剪清單', `會刪掉全部 ${cuts.length} 筆順剪建議。`, '清除', true)) return;
+  cuts = []; store(); drawCuts(); toast('已清除順剪清單');
+}
+function skipCuts() {                // 預覽：播放到剪掉的地方直接跳過
+  if (!$('cutPrev').checked || !playing() || !cuts.length) return;
+  const t = now();
+  for (let i = 0; i < cuts.length; i++) { const c = cuts[i];
+    if (c.on && t >= c.s && t < c.e - 0.02) { if (i === listenCut) return; seek(c.e); return; }
+  }
+  if (listenCut >= 0 && cuts[listenCut] && t > cuts[listenCut].e + 0.5) listenCut = -1;
+}
+
 /* ---------- 儲存 SRT ---------- */
 async function saveSrt() {
   if (!subs.length) { toast('還沒有字幕可以存'); return; }
@@ -1004,15 +1148,17 @@ async function newProject() {
   if ((hasVid || subs.length) && !await ask('開新專案', '會關掉目前的影片、清掉全部字幕和 B 機設定，回到剛打開的樣子。已經輸出的檔案不受影響。這個動作不能復原。', '全部重來', true)) return;
   if (vid.src.startsWith('blob:')) URL.revokeObjectURL(vid.src);
   vid.pause(); vid.removeAttribute('src'); vid.load(); vid.style.display = 'none'; hasVid = false; clockT = 0; clockOn = false;
-  subs = []; orig = null; name = ''; sel = 0; media = null; mediaB = null; mainCam = 'A'; view = 'A'; hist = []; fut = [];
-  setLock(false); $('gen').disabled = true; camsUi(); all(); playBtn(); toast('已開新專案');
+  subs = []; orig = null; cuts = []; name = ''; sel = 0; media = null; mediaB = null; mainCam = 'A'; view = 'A'; hist = []; fut = [];
+  setLock(false); $('gen').disabled = true; camsUi(); all(); drawCuts(); playBtn(); toast('已開新專案');
 }
 
 /* ---------- 選單 ---------- */
 const ACTS = {
   openVideo: pickVideo, importSrt: pickSrt, addB: () => $('fileB').click(),
   export: () => $('exportBtn').click(),
-  saveSrt, check: () => setTab(true),
+  saveSrt, check: () => setTab('chk'),
+  roughcut: runRoughcut, cutSel, cutClear, cutPane: () => setTab('cut'),
+  cutPrev: () => { $('cutPrev').checked = !$('cutPrev').checked; store(); },
   projFolder: () => { if (media?.id) api('/api/open-folder', { which: 'project', id: media.id }); },
   outFolder: () => { api('/api/open-folder', {}); toast('已打開「輸出」資料夾'); },
   dataFolder: () => { api('/api/open-folder', { which: 'data' }); toast('已打開專有名詞資料夾，改完重新產生字幕就會用到'); },
@@ -1024,12 +1170,12 @@ const ACTS = {
   viewFollow: () => { $('follow').checked = !$('follow').checked; },
 };
 function menuState(pop) {
-  const ok = { vid: !!(studio && media?.id), b: !!(studio && media?.id), gen: !!studio, orig: !!orig && orig !== snap(), subs: !!subs.length, undo: !!hist.length, redo: !!fut.length, edit: !!subs.length && !locked };
+  const ok = { cuts: !!cuts.length, vid: !!(studio && media?.id), b: !!(studio && media?.id), gen: !!studio, orig: !!orig && orig !== snap(), subs: !!subs.length, undo: !!hist.length, redo: !!fut.length, edit: !!subs.length && !locked };
   pop.querySelectorAll('.mi').forEach(b => {
     if (b.dataset.only) b.hidden = !studio;
     if (b.dataset.need) b.disabled = !ok[b.dataset.need];
   });
-  const chk = { lock: locked, viewList: !document.body.classList.contains('listHidden'), viewTl: !document.body.classList.contains('tlHidden'), viewFollow: $('follow').checked };
+  const chk = { cutPrev: $('cutPrev').checked, lock: locked, viewList: !document.body.classList.contains('listHidden'), viewTl: !document.body.classList.contains('tlHidden'), viewFollow: $('follow').checked };
   pop.querySelectorAll('.chk').forEach(b => b.setAttribute('aria-checked', String(!!chk[b.dataset.act])));
 }
 function closeMenus() { document.querySelectorAll('.menu.open').forEach(m => { m.classList.remove('open'); m.querySelector('.mb').setAttribute('aria-expanded', 'false'); }); }
@@ -1066,8 +1212,12 @@ $('exportBtn').onclick = () => {
   const canVid = !!(studio && media?.id);
   for (const id of ['oVid', 'oClean']) { $(id).disabled = !canVid; if (!canVid) $(id).checked = false; $(id + 'Box').classList.toggle('off', !canVid); }
   $('oVidTip').textContent = canVid ? '把字幕直接燒進畫面，任何播放器都看得到。影片越長，輸出越久。' : (studio ? '要先選擇影片才能輸出影片。' : '網頁版不能輸出影片，請用本機的「字幕工作室」。');
-  const two = canVid && !!mediaB;
-  $('oCams').hidden = !two;
+  const two = canVid && !!mediaB, st = cutStats();
+  $('oCutBox').hidden = !(canVid && st.n);
+  $('oCutT').textContent = `輸出順剪版（剪掉 ${st.n} 處、少 ${st.sec.toFixed(1)} 秒）`;
+  $('oFollowBox').hidden = !two;
+  $('oCams').hidden = !two || (st.n && $('oCut').checked);
+  $('oCut').onchange = () => { $('oCams').hidden = !two || $('oCut').checked; };
   if (two) { $('oNameA').textContent = media.name; $('oNameB').textContent = mediaB.name; $('oAudio').options[0].textContent = `都用主要聲音（${mainCam === 'S' ? '✨ 智能' : mainCam + ' 機'}）`; }
   const left = chk.filter(c => c.kind !== '標點').length;
   $('oWhere').textContent = (canVid ? `檔案會放在：字幕工作室／輸出／${media.name.replace(/\.[^.]+$/, '')}／` : '') + (studio && left ? `　⚠ 還有 ${left} 處錯字建議沒處理（右邊「錯字檢查」）` : '');
@@ -1080,6 +1230,7 @@ $('expGo').onclick = async () => {
   if (!wantSrt && !wantVid && !wantClean) { toast('至少勾一個'); return; }
   const fn = (name || '字幕') + '_字幕.srt', txt = writeSrt();
   if (!studio || !media?.id) { await saveLocal(fn, txt); $('exp').close(); return; }
+  if (!$('oCutBox').hidden && $('oCut').checked) return exportCut(wantSrt, wantVid, wantClean);
   const cams = two ? ['A', 'B'].filter(c => $('oCam' + c).checked) : ['A'];
   if (!cams.length) { toast('至少選一台'); return; }
   $('expGo').disabled = true; $('expProg').hidden = false; $('expBar').style.width = '0'; $('expMsg').textContent = '準備中…';
@@ -1101,6 +1252,29 @@ $('expGo').onclick = async () => {
   for (const f of j.result.files) if (f.kind !== 'srt' || wantSrt) link(f.url, (f.label ? f.label + ' ' : '') + kinds[f.kind]);
   const ob = document.createElement('button'); ob.textContent = '打開這支影片的資料夾'; ob.onclick = () => api('/api/open-folder', { which: 'project', id: media.id }); d.appendChild(ob);
 };
+async function exportCut(wantSrt, wantVid, wantClean) {
+  const mode = mediaB ? $('oFollow').value : 'A';
+  $('expGo').disabled = true; $('expProg').hidden = false; $('expBar').style.width = '0';
+  if (mediaB && (mode === 'clear' || mode === 'reverse') && !(mediaB.smart && mediaB.smart.off === mediaB.off)) {
+    $('expMsg').textContent = '先分析兩台的收音，找出誰在說話…';
+    await smartB();
+    if (!mediaB.smart) { $('expGo').disabled = false; $('expMsg').textContent = '分析兩台收音失敗，請改選固定 A 機或 B 機'; return; }
+  }
+  $('expMsg').textContent = '準備中…';
+  const shots = shotList(mode);
+  const job = await api('/api/cut-export', { project: media.id, shots, a: media.id, b: mediaB?.id || null, offB: mediaB?.off || 0,
+    audio: { id: mainId(), off: offOf(mainCam) }, srt: writeSrtCut(), want: { srt: wantSrt, video: wantVid, clean: wantClean },
+    size: $('fSize').value, margin: +$('fMargin').value });
+  const j = job.id ? await poll(job.id, 'expBar', 'expMsg') : { state: 'error', msg: job.error };
+  $('expGo').disabled = false;
+  if (j.state !== 'done') { $('expMsg').textContent = j.msg; return; }
+  $('expBar').style.width = '100%';
+  $('expMsg').textContent = `完成！順剪版長度 ${fmt(j.result.length)}，共 ${j.result.shots} 個鏡頭。檔案放在：${j.result.folder}`;
+  const d = $('expDone'); d.innerHTML = ''; d.hidden = false;
+  const kinds = { srt: '下載順剪字幕檔', video: '下載順剪含字幕影片', clean: '下載順剪沒字幕影片' };
+  for (const f of j.result.files) { const a = document.createElement('a'); a.href = f.url; a.textContent = kinds[f.kind]; a.style.color = '#c4b5fd'; a.download = ''; d.appendChild(a); }
+  const ob = document.createElement('button'); ob.textContent = '打開這支影片的資料夾'; ob.onclick = () => api('/api/open-folder', { which: 'project', id: media.id }); d.appendChild(ob);
+}
 async function saveLocal(fn, txt) {
   if (dl) { try { await dl.save({ filename: fn, data: new Blob([txt], { type: 'application/x-subrip' }) }); toast('已存檔'); return; } catch (e) {} }
   if (!window.claude) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + txt], { type: 'text/plain' })); a.download = fn; a.click(); toast('已存檔：' + fn); return; }
@@ -1119,7 +1293,7 @@ addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
   if (document.querySelector('.menu.open')) { if (k === 'escape') closeMenus(); return; }
-  if (mod && !e.shiftKey && !e.altKey) { const f = { o: pickVideo, i: pickSrt, s: saveSrt, k: () => setTab(true), e: () => $('exportBtn').click(), g: openGen }[k]; if (f) { e.preventDefault(); f(); return; } }
+  if (mod && !e.shiftKey && !e.altKey) { const f = { o: pickVideo, i: pickSrt, s: saveSrt, k: () => setTab('chk'), e: () => $('exportBtn').click(), g: openGen }[k]; if (f) { e.preventDefault(); f(); return; } }
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
   if (mod || e.altKey) return;
@@ -1132,7 +1306,7 @@ addEventListener('keydown', e => {
 /* ---------- 每格畫面 ---------- */
 let lastX = -1;
 function tick(force) {
-  const t = now(); $('clock').textContent = fmt(t); if (playing()) audSync();
+  skipCuts(); const t = now(); $('clock').textContent = fmt(t); if (playing()) audSync();
   const x = t * pps; $('head').style.left = x + 'px';
   if (playing() && (x > track.scrollLeft + track.clientWidth - 40 || x < track.scrollLeft)) track.scrollLeft = x - 60;
   if (force || x !== lastX) mark(); lastX = x;
@@ -1162,7 +1336,7 @@ async function start(d) {
     $('model').innerHTML = studio.models.map(s => `<option>${esc(s)}</option>`).join('');
   }
   if (saved?.subs?.length) {
-    subs = saved.subs; name = saved.name || '字幕'; sel = saved.sel || 0; media = saved.media || null; orig = saved.orig || null;
+    subs = saved.subs; name = saved.name || '字幕'; sel = saved.sel || 0; media = saved.media || null; orig = saved.orig || null; cuts = saved.cuts || []; $('cutPrev').checked = saved.cutPrev !== false;
     if (studio && media?.id) {                         // 本機版：影片還在工作室裡就直接接上
       const ok = await fetch('/media/' + media.id, { method: 'HEAD' }).then(r => r.ok).catch(() => false);
       if (ok) { vid.src = '/media/' + media.id; vid.style.display = 'block'; hasVid = true; } else media = null;
@@ -1178,7 +1352,7 @@ async function start(d) {
     setTimeout(() => toast('已接續上次的工作'), 400);
   } else if (!studio) { subs = SAMPLE.map(([s, e, t]) => ({ s, e, t })); name = '範例字幕'; }
   $('gen').disabled = !(studio && media?.id);
-  camsUi(); fix(); all(); requestAnimationFrame(loop);
+  camsUi(); fix(); all(); drawCuts(); requestAnimationFrame(loop);
 }
 const hot = window.claude?.hot;
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});

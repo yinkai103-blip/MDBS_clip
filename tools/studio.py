@@ -5,7 +5,7 @@
 進階：python3 tools/studio.py [--port 8765] [--no-browser]
 所有檔案都留在這台電腦：影片暫存在 work/，輸出放在 輸出/。
 """
-import argparse, csv, json, mimetypes, os, re, shutil, subprocess, sys, threading, time, traceback
+import argparse, csv, json, math, mimetypes, os, re, shutil, subprocess, sys, threading, time, traceback
 import urllib.error, urllib.parse, urllib.request, uuid, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -130,8 +130,10 @@ def do_transcribe(vid, show, model, lang):
     d, video, _ = video_of(vid)
 
     def fn(report):
-        subs = A.transcribe(video, show or None, model, lang, lambda stage, pct, msg: report(pct, msg))
+        words = []
+        subs = A.transcribe(video, show or None, model, lang, lambda stage, pct, msg: report(pct, msg), words)
         A.write_srt(subs, d / "auto.srt")
+        (d / "words.json").write_text(json.dumps({"model": model, "words": words}, ensure_ascii=False), encoding="utf-8")
         return {"subs": [{"s": s, "e": e, "t": t} for s, e, t in subs]}
     return fn
 
@@ -216,6 +218,15 @@ def pcm_full(path, rate=SR_ANA, start=0.0):
     if start < 0:
         x = np.concatenate([np.zeros(int(round(-start * rate)), np.int16), x])
     return x
+
+
+def voice_mask(db, band):
+    """每格有沒有人聲：高出當下背景 10 dB、人聲頻段為主、音量有起伏。"""
+    import numpy as np
+    snr = db - local_floor(db)
+    k6 = int(0.6 / FRAME)
+    mod = np.sqrt(np.maximum(smooth(db ** 2, k6) - smooth(db, k6) ** 2, 0))
+    return (smooth(snr, 3) >= 10) & (band >= 0.4) & (mod >= 3)
 
 
 def frame_feats(x, rate=SR_ANA):
@@ -370,6 +381,145 @@ def render_smart(va, vb, off, segs, out, report, rate=48000):
     enc.stdin.close()
     if enc.wait() != 0:
         raise RuntimeError("做智能聲音失敗：" + enc.stderr.read().decode("utf-8", "replace")[-300:])
+
+
+def do_roughcut(vid, show, model, lang):
+    """AI 智能順剪：用逐字時間找口頭禪、NG 重講、沒辨識到的聲音（只回傳建議）。"""
+    import roughcut
+    d, video, _ = video_of(vid)
+
+    def fn(report):
+        cache = d / "words.json"
+        words = None
+        if cache.exists():
+            j = json.loads(cache.read_text(encoding="utf-8"))
+            words = [tuple(w) for w in j.get("words") or []] or None
+        if words is None:
+            words = []
+            A.transcribe(video, show or None, model, lang, lambda stage, pct, msg: report(pct * 0.85, msg), words)
+            cache.write_text(json.dumps({"model": model, "words": words}, ensure_ascii=False), encoding="utf-8")
+        report(88, "找出口頭禪和 NG 重講…")
+        db, band = frame_feats(pcm_full(video))
+        voiced = voice_mask(db, band).tolist() if len(db) else None
+        cuts = roughcut.analyze(words, voiced, FRAME)
+        return {"cuts": cuts, "words": len(words)}
+    return fn
+
+
+def video_info(path):
+    """(寬, 高, 每秒格數 Fraction)"""
+    from fractions import Fraction
+    r = subprocess.run([ffmpeg(), "-hide_banner", "-i", str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    m = re.search(r"Video:.*?(\d{2,5})x(\d{2,5}).*?([\d.]+) fps", r.stderr)
+    if not m:
+        raise RuntimeError("讀不到影片的畫面資訊")
+    f = float(m[3])
+    ntsc = {23.98: Fraction(24000, 1001), 29.97: Fraction(30000, 1001), 59.94: Fraction(60000, 1001)}
+    fps = next((v for k, v in ntsc.items() if abs(f - k) < 0.01), Fraction(round(f * 1000), 1000).limit_denominator(1001))
+    return int(m[1]), int(m[2]), fps
+
+
+def do_cut_export(project, shots, a, b, off_b, audio, srt, want, size, margin):
+    """順剪版輸出。shots：[{s, e, cam}]（A 機時間），audio：{id, off}（聲音檔時間 = A 時間 − off）。"""
+    import numpy as np
+    da, va, name = video_of(a)
+    vb = video_of(b)[1] if b else None
+    _, apath, _ = video_of(audio["id"]) if audio and audio.get("id") else (None, va, None)
+    a_off = float((audio or {}).get("off") or 0)
+    off_b = float(off_b or 0)
+    folder = project_dir(video_of(project or a)[2])
+    stem = safe_name(Path(name).stem) + "_順剪"
+
+    def fn(report):
+        w, h, fps = video_info(va)
+        dur_b = duration_of(vb) if vb else 0
+        # 對齊到影格、B 機沒拍到的地方改用 A 機、相鄰同一台合併
+        plan = []
+        for sh in shots:
+            f0, f1 = round(sh["s"] * fps), round(sh["e"] * fps)
+            if f1 <= f0:
+                continue
+            cam = sh.get("cam") or "A"
+            pieces = [(f0, f1, "A")]
+            if cam == "B" and vb:                     # B 機只拍到 [off_b, off_b + 長度]，沒拍到的部分用 A 機
+                b0 = max(f0, math.ceil((off_b + 0.001) * fps))
+                b1 = min(f1, math.floor((off_b + dur_b - 0.05) * fps))
+                if b1 > b0:
+                    pieces = [p for p in ((f0, b0, "A"), (b0, b1, "B"), (b1, f1, "A")) if p[1] > p[0]]
+            for p0, p1, c in pieces:
+                if plan and plan[-1][2] == c and plan[-1][1] == p0:
+                    plan[-1][1] = p1
+                else:
+                    plan.append([p0, p1, c])
+        if not plan:
+            raise RuntimeError("剪完沒有東西了，請檢查順剪清單")
+        work = WORK / uuid.uuid4().hex[:16]
+        work.mkdir(parents=True)
+        vf = f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps}"
+        lst = []
+        for k, (f0, f1, cam) in enumerate(plan):
+            src, ss = (vb, f0 / fps - off_b) if cam == "B" else (va, f0 / fps)
+            seg = work / f"seg{k:05}.mp4"
+            r = subprocess.run([ffmpeg(), "-hide_banner", "-v", "error", "-y", "-ss", f"{float(ss):.4f}", "-i", str(src),
+                                "-frames:v", str(f1 - f0), "-an", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast",
+                                "-crf", "18", "-pix_fmt", "yuv420p", "-video_track_timescale", "90000", str(seg)],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if r.returncode != 0:
+                raise RuntimeError("剪片失敗：" + r.stderr[-300:])
+            lst.append(f"file '{seg.name}'")
+            report(2 + (k + 1) / len(plan) * 63, f"剪片中 {k + 1}/{len(plan)} 段")
+        (work / "list.txt").write_text("\n".join(lst), encoding="utf-8")
+        # 聲音：逐段取出、補齊到剛好的長度，接成一條
+        report(66, "接聲音…")
+        rate = 48000
+        enc = subprocess.Popen([ffmpeg(), "-hide_banner", "-v", "error", "-y", "-f", "s16le", "-ac", "2", "-ar", str(rate),
+                                "-i", "-", "-c:a", "aac", "-b:a", "192k", str(work / "audio.m4a")], stdin=subprocess.PIPE)
+        done_frames, done_samples = 0, 0
+        for f0, f1, cam in plan:
+            done_frames += f1 - f0
+            need = round(done_frames / fps * rate) - done_samples
+            start = float(f0 / fps) - a_off
+            pre = 0
+            if start < 0:
+                pre, start = min(need, round(-start * rate)), 0.0
+            r = subprocess.run([ffmpeg(), "-hide_banner", "-v", "error", "-ss", f"{start:.4f}", "-i", str(apath), "-vn",
+                                "-t", f"{(need - pre) / rate + 0.05:.4f}", "-ac", "2", "-ar", str(rate), "-f", "s16le", "-"],
+                               capture_output=True)
+            x = np.frombuffer(r.stdout, np.int16).reshape(-1, 2)[: need - pre]
+            x = np.vstack([np.zeros((pre, 2), np.int16), x, np.zeros((need - pre - len(x), 2), np.int16)])
+            enc.stdin.write(x.tobytes())
+            done_samples += need
+        enc.stdin.close()
+        if enc.wait() != 0:
+            raise RuntimeError("接聲音失敗")
+        report(70, "合成影片…")
+        clean = work / "video.mp4"
+        r = subprocess.run([ffmpeg(), "-hide_banner", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "list.txt",
+                            "-i", "audio.m4a", "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-movflags", "+faststart", clean.name],
+                           cwd=work, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode != 0:
+            raise RuntimeError("合成失敗：" + r.stderr[-300:])
+        for f in work.glob("seg*.mp4"):
+            f.unlink()
+        (work / "meta.json").write_text(json.dumps({"name": stem + ".mp4", "file": "video.mp4"}, ensure_ascii=False), encoding="utf-8")
+        (work / "subs.srt").write_text(srt, encoding="utf-8")
+        result = {"files": [], "folder": str(folder), "shots": len(plan),
+                  "length": round(float(done_frames / fps), 2)}
+        if want.get("srt"):
+            out = folder / f"{stem}_字幕.srt"
+            out.write_text(srt, encoding="utf-8-sig")
+            result["files"].append({"label": "順剪", "kind": "srt", "url": dl_url(out)})
+        if want.get("clean"):
+            out = folder / f"{stem}_無字幕.mp4"
+            shutil.copy(clean, out)
+            result["files"].append({"label": "順剪", "kind": "clean", "url": dl_url(out)})
+        if want.get("video"):
+            ensure_font(report)
+            out = burn(work, clean, folder / f"{stem}_含字幕.mp4", None, size, margin,
+                       lambda pct, msg: report(72 + pct * 0.28, "燒字幕：" + msg), True)
+            result["files"].append({"label": "順剪", "kind": "video", "url": dl_url(out)})
+        return result
+    return fn
 
 
 def do_smart(a, b, off):
@@ -638,6 +788,13 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/save-srt":
                 out = do_save_srt(b["id"], b["srt"], b.get("label") or "", b.get("project"))
                 return self.send_json({"ok": True, "path": str(out), "folder": str(out.parent)})
+            if p == "/api/cut-export":
+                return self.send_json(new_job("cut", do_cut_export(b.get("project"), b["shots"], b["a"], b.get("b"), b.get("offB"),
+                                                                b.get("audio"), b.get("srt") or "", b.get("want") or {},
+                                                                b.get("size", "中"), b.get("margin", 24))))
+            if p == "/api/roughcut":
+                model = MODELS.get(b.get("model"), "large-v3-turbo")
+                return self.send_json(new_job("roughcut", do_roughcut(b["id"], b.get("show"), model, b.get("lang") or "zh")))
             if p == "/api/smart":
                 return self.send_json(new_job("smart", do_smart(b["a"], b["b"], b.get("off", 0))))
             if p == "/api/sync":
@@ -659,7 +816,7 @@ class H(BaseHTTPRequestHandler):
 
 def selftest():
     """打包後的自我檢查（GitHub 打包時會跑）：套件、ffmpeg、繁體轉換、VAD 模型都在。"""
-    import faster_whisper, opencc  # noqa: F401
+    import faster_whisper, opencc, roughcut  # noqa: F401
     exe = ffmpeg()
     r = subprocess.run([exe, "-hide_banner", "-version"], capture_output=True, text=True)
     assert r.returncode == 0, "ffmpeg 不能執行"
