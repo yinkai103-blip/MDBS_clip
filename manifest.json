@@ -1,7 +1,7 @@
 {
- "version": "2026.12.23.18",
+ "version": "2026.12.23.19",
  "notes": [
-  "圖示放大到滿版"
+  "圖示裡的「字」放大"
  ],
  "requirements": [
   "faster-whisper",
