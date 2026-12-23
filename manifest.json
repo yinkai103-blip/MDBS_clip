@@ -1,5 +1,5 @@
 {
- "version": "2026.12.23.24",
+ "version": "2026.12.23.25",
  "notes": [
   "順剪可標出投廣風險段落；數字寫法規則補上連著講的劑量、期別、月份、年份"
  ],
@@ -22,7 +22,7 @@
   "tools/measure.py": "a20b7e9e6082335807a62be8cf5abdc59ff54b6b3ff25681faf7ecb057dc8b64",
   "tools/numfmt.py": "30021ea319a4642a13f1ac3e548729b65ee7587f69919923fbf61543bf0d2f5c",
   "tools/paths.py": "ed7032486b235d4d50acfd8804fb64c996e5e62256043bb6ae594b16156f8e6d",
-  "tools/roughcut.py": "ba412b1029959902823c2d180d32aeeb9d8727bcc68d130fe167447d66ed7871",
+  "tools/roughcut.py": "3428202ac94aa1600f26fe138f19b2d1b59fb7d761a0bf1dbd8ebd9051a028f9",
   "tools/rules_check.py": "03071d15396a93fbd9ae10e08ac9516a4253b314c1d6284f03025dd3837794d6",
   "tools/rules_lint.py": "f41e3a4bf2d1d26dc6c466eeb537e464b22e33b11d54c69ca2c9a7e1ef3fa6af",
   "tools/studio.py": "c099d8d7f743fb750755f8570fa0e87de68b3e9867ed5654955ddb49319f469f",
@@ -33,7 +33,7 @@
   "data/programs.csv": "59105dad25170a51ec200fad5d6106c4c32e77cc1e1ebc0b9cad3a93538bd341",
   "data/teachers.csv": "f077542d50aa03131bc367eb14d777abba1c9967d362dae12a1d531b5cce9f19",
   "docs/AI協作討論.md": "584395b89a9e93a3ccea66f65d4cc7abfbaafee5db089cc0c6145f40431f518e",
-  "docs/SOP_校對規則.md": "b330de8a489b6d65130a565bbd1f9a32cec580d161ec1d052a6a52ea6745403d",
+  "docs/SOP_校對規則.md": "436f229f4e61cd768a060c87fc6e5a864192a443eb3a7aeac13ccc57c8b4d66f",
   "docs/介面改版提案.md": "0e6ff330a4496dc09248ba66f7a211d663d0e86970e80970f094ea5e5fe07200",
   "docs/使用說明.md": "42a950df8e006ce6c060e472bc20a4340b74778c30200ecb204e504c0cf4e11e",
   "docs/字幕資料庫_學習循環規劃.md": "67dddb123fe62954a8f610052e0e3ecb2aeffd295bd165e0737eaef52d4165fa",
