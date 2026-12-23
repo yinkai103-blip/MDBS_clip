@@ -157,6 +157,7 @@ def write_srt(subs, path):
 
 
 _models = {}
+_gpu_bad = False                                     # 顯示卡失敗過一次，就不再試
 
 
 def transcribe(video, show=None, model_name="large-v3-turbo", lang="zh", progress=None, words_out=None, teachers=(), raw_out=None):
@@ -165,25 +166,42 @@ def transcribe(video, show=None, model_name="large-v3-turbo", lang="zh", progres
     from faster_whisper import WhisperModel
     import opencc
     conv = opencc.OpenCC("s2twp").convert
+    global _gpu_bad
     try:
         import ctranslate2
-        device = "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
+        device = "cuda" if not _gpu_bad and ctranslate2.get_cuda_device_count() > 0 else "cpu"
     except Exception:
         device = "cpu"
-    if model_name not in _models:
-        progress("model", 0, f"載入語音模型 {model_name}（{'顯示卡' if device == 'cuda' else 'CPU'}），第一次要先下載，請稍候…")
-        _models[model_name] = WhisperModel(model_name, device=device,
-                                           compute_type="float16" if device == "cuda" else "int8")
-    segments, info = _models[model_name].transcribe(
-        str(video), language=lang, initial_prompt=build_prompt(show, teachers),
-        word_timestamps=True, vad_filter=True, condition_on_previous_text=False)
-    total, t0, words = info.duration or 1, time.time(), []
-    for seg in segments:
-        words += [(w.start, w.end, w.word) for w in (seg.words or [])] or [(seg.start, seg.end, seg.text)]
-        pct = min(100, seg.end / total * 100)
-        used = int(time.time() - t0)
-        left = int(used / pct * (100 - pct)) if pct > 1 else 0
-        progress("transcribe", pct, f"辨識中 {pct:.0f}%　已用 {used // 60} 分 {used % 60} 秒" + (f"，約剩 {left // 60} 分" if left else ""))
+
+    def run(device):
+        key = (model_name, device)
+        if key not in _models:
+            progress("model", 0, f"載入語音模型 {model_name}（{'顯示卡' if device == 'cuda' else 'CPU'}），第一次要先下載，請稍候…")
+            _models[key] = WhisperModel(model_name, device=device,
+                                        compute_type="float16" if device == "cuda" else "int8")
+        segments, info = _models[key].transcribe(
+            str(video), language=lang, initial_prompt=build_prompt(show, teachers),
+            word_timestamps=True, vad_filter=True, condition_on_previous_text=False)
+        total, t0, words = info.duration or 1, time.time(), []
+        for seg in segments:
+            words += [(w.start, w.end, w.word) for w in (seg.words or [])] or [(seg.start, seg.end, seg.text)]
+            pct = min(100, seg.end / total * 100)
+            used = int(time.time() - t0)
+            left = int(used / pct * (100 - pct)) if pct > 1 else 0
+            progress("transcribe", pct, f"辨識中 {pct:.0f}%　已用 {used // 60} 分 {used % 60} 秒" + (f"，約剩 {left // 60} 分" if left else ""))
+        return words
+
+    try:
+        words = run(device)
+    except Exception as e:
+        # 有 NVIDIA 顯示卡、但缺顯示卡元件（cublas、cudnn 等 dll）時，改用 CPU 重做，之後這次開著都用 CPU
+        if device != "cuda":
+            raise
+        print(f"顯示卡辨識失敗，改用 CPU：{e}", file=sys.stderr)
+        _gpu_bad = True
+        _models.pop((model_name, "cuda"), None)
+        progress("model", 0, "顯示卡用不了（缺少顯示卡元件），改用 CPU 辨識，會慢一些…")
+        words = run("cpu")
     progress("done", 100, "辨識完成")
     if words_out is not None:                        # 順剪要用的逐字時間（轉成繁體）
         words_out += [(round(s, 3), round(e, 3), conv(t)) for s, e, t in words]
