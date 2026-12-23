@@ -1,8 +1,10 @@
 {
- "version": "2026.12.23.3",
+ "version": "2026.12.23.4",
  "notes": [
-  "新增 AI 智能順剪：找出口頭禪、NG 重講，列清單讓你勾選確認、可試聽",
-  "輸出順剪版（含字幕／沒字幕／SRT，字幕時間自動對好）；雙機畫面可跟著說話的人切"
+  "介面改版（新手友善）：上方 4 個步驟帶你做，每步寫好「下一步」",
+  "按鈕改說人話：從這裡開始出現／到這裡就消失／顯示到下一句；整片移動收進「更多」並先確認",
+  "AI 處理一鍵完成：字幕＋錯字檢查＋口頭禪／NG 建議；新手模式預設只改字，第一次有提示",
+  "雙機收成一行、錯字提示條、已自動儲存、快捷鍵表；「檢視 → 完整模式」打開全部功能"
  ],
  "requirements": [
   "faster-whisper",
@@ -11,7 +13,7 @@
   "imageio-ffmpeg"
  ],
  "files": {
-  "先看我.txt": "66d119378594070219b91b5adac90adb8af411a5c53e8cbc05e264ab112bcea7",
+  "先看我.txt": "924ac028bd84bab621bccad30f6637f366a6dabc7baaf177fe5aba01b27d56e8",
   "tools/auto_subtitle.py": "36cc14a0b7a50d37d15e91bc09f99238324a5a65e0d4a8ebc67eafde87e19fc7",
   "tools/build_share.py": "7cdac86bdcac3be58cf875bacdad3a6b9cde39d52983b9c6f1f04b57e37f7c1c",
   "tools/check_subs.py": "3c403107c5666f84e112cfccf2a23011e2e333d1738892f94966e92120a7098d",
@@ -20,20 +22,22 @@
   "tools/roughcut.py": "14b1437613cda1d9499124cc4ec91bc4486df62a50891dff9ae8c9e6d784ea17",
   "tools/studio.py": "70dba2c98d05db31acc1d7dffcf960f6a75b73521fd1f4fb5eace7b272cd0c62",
   "tools/updater.py": "55d627a73b7b4a588a87b068e74306d42ab7d1646313dae5f4110366fb0b6144",
-  "tools/subtitle_editor.html": "f16187f0d5f8da3827c4016bd9053517fc5ec152080b6447e1f5fdefa42cca4d",
+  "tools/subtitle_editor.html": "2a6970f09d81b5f216f76932e18a71e16acd4ff053cc093afc26f9ee9f39254f",
   "data/asr_fixes.csv": "774f8288b5281883a402c7d416a0fd23e16175f5d7d2d0bbdefd59815184465c",
   "data/glossary.csv": "096969d67da318cf93f06a6fc90c7f3275ad76fbb6ee10b422acebdd7cd86581",
   "data/programs.csv": "3024f4ab609df4d795830093d976db236bc87c5ed1af6dadcf57c9e3db39475d",
   "docs/SOP_校對規則.md": "7aa30406b3ad359ffd950b1839d400abfb9706b2de54b705653f66c1926e318d",
-  "docs/使用說明.md": "1306e7582b22d71d509d563571e60ffee95f1c41a9df94401706f0f3b5a60da9",
-  "docs/img/01_開始.jpg": "8efcdbcba7eade6dfbfc83012a6e0559811eebd64266cd3cff2f132ac814e1c5",
-  "docs/img/02_選好影片.jpg": "564cc57b097a9ff7e8493c955494ccc585b707704ce072c08072c05c6ed4c41c",
-  "docs/img/03_產生字幕中.jpg": "97e9f09634673bceeed8a1b922bae8c886e64869f50a845d642595a9bbb97ccb",
-  "docs/img/04_邊看邊修.jpg": "d23a48bb5ed57adf8c149bc08babcea4587cb95a8f87e99496d723aa2993df75",
-  "docs/img/05_拖動吸附.jpg": "a724d034d1b210dcb41e6be6c81b2e0258ab9110b78a1a688920e5260ef66911",
-  "docs/img/06_只改字.jpg": "ae57f94e95217018c74f4b0353d4723aa1709f200f5f239725bf9c16e27a7d1c",
-  "docs/img/07_輸出.jpg": "4862a94bacff789ea3c538f44580f567645d7d7ba6e10ad91c299862825caf0a",
-  "docs/img/08_輸出完成.jpg": "85140b24014d144c043cd7067135bea005bc69fe4db60d043cccf1bbb2bd013e",
-  "docs/img/09_選單.jpg": "33b5066c939816d4cfe7e42aac9ac44e9212523022711d0f38c60f782d94255a"
+  "docs/介面改版提案.md": "0e6ff330a4496dc09248ba66f7a211d663d0e86970e80970f094ea5e5fe07200",
+  "docs/使用說明.md": "43f020d9fff941187e5fbdb836716d6ead087100f6382a51a4d45bfdacdc3885",
+  "docs/給Codex_介面改版討論.md": "98469c057658255aec4ac5b5a920a2d00714ece9e6315c57e2c36f6080e2ccb1",
+  "docs/img/01_開始.jpg": "73f4cbe7c37b36dc9311bb977df520635507b1679e01c65231c72225671210b2",
+  "docs/img/02_選好影片.jpg": "66d14f20f3ad74d901385bce9cf3ad7a7ab7ff8f8cdd28f8a64ce0f859f8e9ef",
+  "docs/img/03_產生字幕中.jpg": "8a6cc7783c0e2cb0f2fa9cb62d0ef5f1412be7a6ce78637a958aabba25308055",
+  "docs/img/04_邊看邊修.jpg": "f53ae16d72ec9660fdb782d1164f0ee84f6d35edd77cc0702189529061ad3778",
+  "docs/img/05_拖動吸附.jpg": "13afa9e2fa3c14c9ab7b95fb3025a94c04353877e317599bad2be04eceeb86b3",
+  "docs/img/06_只改字.jpg": "fc6370ffc7a9b9a4d941156b0fea9b31f87bf68dfce399dc3a12ff1832a5c1b1",
+  "docs/img/07_輸出.jpg": "baeb8e166ec9bc7a387fc2f9d13b011de09fb4faafaa515a9db50380f56637bd",
+  "docs/img/08_輸出完成.jpg": "cc78aae53d3f9f544149d38ad94c56f7805b5e84c48ec7113c89fe9ace2b385f",
+  "docs/img/09_選單.jpg": "b38284cc13c47576365cad3e218db10aa4fa1919c4dd15900fb08e179838adb1"
  }
 }

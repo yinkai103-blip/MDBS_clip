@@ -102,7 +102,35 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;displa
 .acts button small{color:var(--mute);font-size:12px}
 .tools{display:flex;flex-wrap:wrap;gap:6px;font-size:13px;color:var(--mute);align-items:center}
 .tools button{min-height:34px;font-size:13px;padding:0 10px}
-#lockNote{display:none;color:#c4b5fd;font-size:13px}
+#lockNote{display:none;color:#c4b5fd;font-size:14px;align-items:center;gap:10px;flex-wrap:wrap}
+#lockNote button{min-height:32px;font-size:13px}
+body.locked #tune .acts,body.locked #tune .tools{display:none}
+#steps{display:flex;align-items:center;gap:6px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--p1);flex-wrap:wrap}
+#steps button{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 14px;border-radius:99px;background:transparent;border:1px solid var(--line);color:var(--mute);font-size:14px}
+#steps button i{font-style:normal;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid currentColor;font-size:12px}
+#steps button.done{color:#86efac;border-color:#86efac44}
+#steps button.done i{background:#86efac;color:#0b0d12;border-color:#86efac}
+#steps button.done i::after{content:"✓"}#steps button.done i{font-size:0}#steps button.done i::after{font-size:13px}
+#steps button.cur{background:var(--acc,#7c3aed);border-color:transparent;color:#fff;font-weight:700}
+#steps .arr{color:var(--mute)}
+#stTip{margin-left:10px;color:var(--ink);font-size:14px}
+#saved{font-size:12px;color:#86efac;white-space:nowrap}
+#camSum{display:flex;align-items:center;gap:12px;font-size:14px}
+#camSum #camAdj{margin-left:auto;min-height:32px;font-size:13px}
+#camSumTxt .ok{color:#86efac}#camSumTxt .bad{color:#fbbf24}
+#more{position:relative;margin-left:auto}
+#morePop{position:absolute;right:0;bottom:calc(100% + 6px);z-index:30;background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:6px;min-width:300px;box-shadow:0 12px 32px #0008;display:flex;flex-direction:column;gap:4px}
+#morePop[hidden]{display:none}
+#morePop>button{justify-content:flex-start}
+#morePop hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+#chkBanner{margin:10px 12px 0;justify-content:flex-start;text-align:left;white-space:normal;background:#3b2f0b;border:1px solid #a16207;color:#fde68a;border-radius:10px;padding:9px 12px;font-size:14px;min-height:0}
+#chkBanner[hidden]{display:none}
+#coach{margin:10px 12px 0;background:#1e1b4b;border:1px solid #6d5dfc;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.6}
+#coach[hidden]{display:none}#coach ol{margin:6px 0 8px;padding-left:20px}
+#keysBody{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px}
+#keysBody span:nth-child(odd){text-align:right;white-space:nowrap}
+#help{display:none!important}
+body.novice .adv{display:none!important}
 body.locked #lockNote{display:block}
 body.locked .tl-edit{opacity:.35;pointer-events:none}
 
@@ -263,7 +291,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
    </div></div>
   <div class="menu"><button class="mb" aria-haspopup="true" aria-expanded="false">字幕</button>
    <div class="pop" role="menu">
-    <button class="mi" data-act="gen" role="menuitem" data-need="gen">✨ 智能產生字幕…<kbd>Ctrl G</kbd></button>
+    <button class="mi" data-act="gen" role="menuitem" data-need="gen">✨ AI 處理（產生字幕）…<kbd>Ctrl G</kbd></button>
     <button class="mi" data-act="importSrt" role="menuitem">載入 SRT 字幕檔…<kbd>Ctrl I</kbd></button>
     <button class="mi" data-act="check" role="menuitem" data-need="subs">檢查錯字（修改比對）<kbd>Ctrl K</kbd></button>
     <hr>
@@ -284,9 +312,9 @@ dialog h3{margin:0 0 4px;font-size:19px}
     <button class="mi" data-act="undo" role="menuitem" data-need="undo">復原<kbd>Ctrl Z</kbd></button>
     <button class="mi" data-act="redo" role="menuitem" data-need="redo">重做<kbd>Ctrl Y</kbd></button>
     <hr>
-    <button class="mi" data-act="setS" role="menuitem" data-need="edit">左切：開頭切在現在<kbd>A</kbd></button>
-    <button class="mi" data-act="setE" role="menuitem" data-need="edit">右切：結尾切在現在<kbd>S</kbd></button>
-    <button class="mi" data-act="fill" role="menuitem" data-need="edit">往右補滿<kbd>D</kbd></button>
+    <button class="mi" data-act="setS" role="menuitem" data-need="edit">從這裡開始出現<kbd>A</kbd></button>
+    <button class="mi" data-act="setE" role="menuitem" data-need="edit">到這裡就消失<kbd>S</kbd></button>
+    <button class="mi" data-act="fill" role="menuitem" data-need="edit">顯示到下一句<kbd>D</kbd></button>
     <hr>
     <button class="mi" data-act="add" role="menuitem">後面加一條</button>
     <button class="mi" data-act="merge" role="menuitem" data-need="edit">與下一條合併</button>
@@ -300,9 +328,13 @@ dialog h3{margin:0 0 4px;font-size:19px}
     <button class="mi chk" data-act="viewList" role="menuitemcheckbox">字幕列表<kbd>L</kbd></button>
     <button class="mi chk" data-act="viewTl" role="menuitemcheckbox">時間軸</button>
     <button class="mi chk" data-act="viewFollow" role="menuitemcheckbox">播放時跟著捲動</button>
+    <hr>
+    <button class="mi chk" data-act="adv" role="menuitemcheckbox">完整模式（顯示進階功能）</button>
+    <button class="mi" data-act="keys" role="menuitem">快捷鍵一覽</button>
+    <button class="mi" data-act="coach" role="menuitem">顯示新手提示</button>
    </div></div>
  </nav>
- <div id="proj"><span id="projName"></span><span id="mode">網頁版</span></div>
+ <div id="proj"><span id="projName"></span><span id="saved"></span><span id="mode">網頁版</span></div>
  <button id="undo" class="ghost ico" title="復原（Ctrl+Z）" aria-label="復原"><svg class="i"><use href="#i-undo"/></svg></button>
  <button id="redo" class="ghost ico" title="重做（Ctrl+Y）" aria-label="重做"><svg class="i"><use href="#i-redo"/></svg></button>
  <button id="exportBtn" class="pri"><svg class="i"><use href="#i-out"/></svg>輸出</button>
@@ -310,6 +342,13 @@ dialog h3{margin:0 0 4px;font-size:19px}
 </header>
 <div id="updBar" hidden>有新版 <b id="updVer"></b> 可以下載。<a id="updLink" target="_blank" rel="noopener">下載安裝檔</a>，安裝後你的專有名詞和輸出的檔案都會保留。<button id="updX" class="ghost" aria-label="先不要">✕</button></div>
 
+<nav id="steps" aria-label="工作步驟">
+ <button id="st1" data-st="1"><i>1</i><span>放影片</span></button><span class="arr">›</span>
+ <button id="st2" data-st="2"><i>2</i><span>AI 處理</span></button><span class="arr">›</span>
+ <button id="st3" data-st="3"><i>3</i><span>檢查修改</span></button><span class="arr">›</span>
+ <button id="st4" data-st="4"><i>4</i><span>輸出</span></button>
+ <span id="stTip"></span>
+</nav>
 <main>
  <section id="stage">
   <div id="screen">
@@ -324,15 +363,15 @@ dialog h3{margin:0 0 4px;font-size:19px}
   </div>
   <div id="transport">
    <button id="play" class="pri" title="空白鍵"><svg class="i"><use href="#i-play"/></svg><span>播放</span></button>
-   <button id="back" title="倒退 2 秒"><svg class="i"><use href="#i-back"/></svg>2 秒</button>
+   <button id="back" title="倒退 2 秒"><svg class="i"><use href="#i-back"/></svg>倒退 2 秒</button>
    <span id="clock" class="num">00:00.000</span><span id="durTxt" class="num"></span>
-   <span class="sp">速度 <select id="rate" aria-label="播放速度"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option></select></span>
+   <span class="sp">播放速度 <select id="rate" aria-label="播放速度"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option></select></span>
    <button id="listToggle" aria-expanded="true" title="收起後只看影片（快捷鍵 L）">收起字幕列表 ▸</button>
   </div>
   <div id="cams" hidden>
    <input type="file" id="fileB" accept="video/*" hidden>
+   <div id="camSum" class="row"><b class="camT">雙機</b><span id="camSumTxt"></span><button id="camAdj" aria-expanded="false">調整…</button></div>
    <div id="camHasB" class="row" hidden>
-    <b class="camT">雙機</b>
     <span class="seg" role="group" aria-label="看哪一台"><span class="lbl">畫面</span><button id="viewA">A 機</button><button id="viewB">B 機</button></span>
     <span class="seg" role="group" aria-label="主要聲音"><span class="lbl">主要聲音</span><button id="mainA">A 機</button><button id="mainB">B 機</button><button id="mainS" title="每一段自動挑收音比較乾淨的那一台，只有背景雜音的地方靜音">✨ 智能</button></span>
     <span class="seg" title="B 機比 A 機晚開始錄的秒數"><span class="lbl">B 機時間差</span><button id="offM" aria-label="減 0.1 秒">−</button><span id="offTxt" class="num">0.00 秒</span><button id="offP" aria-label="加 0.1 秒">＋</button><button id="reSync">重新自動對齊</button></span>
@@ -344,23 +383,36 @@ dialog h3{margin:0 0 4px;font-size:19px}
   <div id="tune">
    <div id="tuneHead">
     <div id="tgt">正在調 <span id="tgtNo"></span><span id="tgtTxt"></span><span id="tgtTime" class="num"></span></div>
-    <button id="lock" title="鎖定後只能改字，時間不會被動到"><svg class="i"><use href="#i-lock"/></svg><span>只改字（鎖定時間）</span></button>
+    <button id="lock" title="鎖定後只能改字，時間不會被動到"><svg class="i"><use href="#i-lock"/></svg><span>可以調時間</span></button>
    </div>
    <div class="acts tl-edit">
-    <button id="setS"><b>左切 <kbd>A</kbd></b><small>開頭切在現在</small></button>
-    <button id="setE"><b>右切 <kbd>S</kbd></b><small>結尾切在現在</small></button>
-    <button id="fill"><b>往右補滿 <kbd>D</kbd></b><small>結尾延到下一條</small></button>
+    <button id="setS" title="這條字幕改成從影片現在播到的地方開始出現"><b>⇤ 從這裡開始出現 <kbd>A</kbd></b><small>字幕開頭移到播放位置</small></button>
+    <button id="setE" title="這條字幕改成在影片現在播到的地方消失"><b>⇥ 到這裡就消失 <kbd>S</kbd></b><small>字幕結尾移到播放位置</small></button>
+    <button id="fill" title="這條字幕一直顯示，到下一條出現為止"><b>↦ 顯示到下一句 <kbd>D</kbd></b><small>補滿到下一條開始</small></button>
    </div>
-   <div id="lockNote">時間已鎖定：現在只能改字。在字幕文字裡按 Enter 會跳到下一條，影片也跟著跳過去。</div>
-   <div class="tools tl-edit">整片
-    <button data-sh="-0.5">提早 0.5 秒</button><button data-sh="-0.1">提早 0.1</button><button data-sh="0.1">延後 0.1</button><button data-sh="0.5">延後 0.5 秒</button>
-    <span style="margin-left:8px">這條</span>
-    <button id="add">後面加一條</button><button id="merge">與下一條合併</button><button id="del" title="Delete 鍵">刪除 <kbd>Del</kbd></button>
+   <div id="lockNote">🔒 現在只改字，時間不會被動到。在右邊字幕文字裡直接改；按 Enter 跳到下一條。<button id="unlock2">我要調時間</button></div>
+   <div class="tools tl-edit">
+    <button id="splitNow" title="在右邊字幕文字裡點一下要切開的位置，再按這裡（也可以直接在文字裡按 Enter）">✂ 從游標切成兩條</button>
+    <button id="merge" title="把下一條字幕接到這條後面">⊕ 跟下一條合併</button>
+    <button id="del" title="Delete 鍵">🗑 刪除這條 <kbd>Del</kbd></button>
+    <div id="more"><button id="moreBtn" aria-haspopup="true" aria-expanded="false">更多 ▾</button>
+     <div id="morePop" hidden>
+      <button id="add">⊕ 在後面加一條空白字幕</button>
+      <hr>
+      <div class="msg" style="padding:4px 10px">全部字幕一起移動（影片和字幕整體對不上時用）</div>
+      <div class="row" style="padding:0 6px 6px;gap:6px"><button data-sh="-0.5">往前 0.5 秒</button><button data-sh="-0.1">往前 0.1</button><button data-sh="0.1">往後 0.1</button><button data-sh="0.5">往後 0.5 秒</button></div>
+     </div></div>
    </div>
   </div>
  </section>
 
  <section id="side">
+  <button id="chkBanner" hidden></button>
+  <div id="coach" hidden>
+   <b>👋 字幕產生好了，接下來：</b>
+   <ol><li><b>播放影片</b>，看到字幕有錯就<b>點右邊的字幕文字直接改</b>。</li><li>「<b>錯字檢查</b>」分頁的紅色數字是電腦找到的可能錯字，一筆一筆按「接受」或「略過」。</li><li>都檢查好了，按右上角「<b>輸出</b>」。</li></ol>
+   <div class="row" style="justify-content:flex-end;gap:8px"><button id="coachOk" class="pri">知道了</button></div>
+  </div>
   <div id="tabs" role="tablist"><button id="tabList" class="on" role="tab">字幕列表</button><button id="tabChk" role="tab">錯字檢查 <span id="nChk" class="num"></span></button><button id="tabCut" role="tab">順剪 <span id="nCut" class="num"></span></button></div>
   <div id="cutp" hidden>
    <div id="cutHead">
@@ -379,9 +431,9 @@ dialog h3{margin:0 0 4px;font-size:19px}
    <div id="sideTop"><span id="cnt">字幕</span><label class="msg" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="follow" checked> 播放時跟著捲動</label></div>
    <div id="filters">
     <button id="fAll" class="on">全部</button>
-    <button id="fMark"><svg class="i" style="width:14px;height:14px;color:var(--mark)"><use href="#i-flag"/></svg>標記 <span id="nMark" class="num">0</span></button>
+    <button id="fMark" class="adv"><svg class="i" style="width:14px;height:14px;color:var(--mark)"><use href="#i-flag"/></svg>標記 <span id="nMark" class="num">0</span></button>
     <button id="fWarn">提醒 <span id="nWarn" class="num">0</span></button>
-    <button id="nextMark" title="N">下一個標記 <kbd>N</kbd></button>
+    <button id="nextMark" class="adv" title="N">下一個標記 <kbd>N</kbd></button>
     <input type="search" id="q" placeholder="搜尋字幕文字" aria-label="搜尋字幕文字">
    </div>
   </div>
@@ -390,7 +442,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
    <h3>還沒有字幕</h3>
    <p>選一種方式開始：</p>
    <div id="srcBtns">
-    <button id="genOpen" class="pri"><span>✨ 智能產生字幕<small>電腦聽影片自動打字幕，專有名詞照節目詞庫修正</small></span></button>
+    <button id="genOpen" class="pri"><span>✨ AI 處理<small>電腦聽影片自動打字幕、找錯字、找口頭禪和 NG</small></span></button>
     <button id="loadSrt"><span>載入 SRT 字幕檔<small>已經有字幕檔的話，直接載入來修</small></span></button>
    </div>
    <div id="upProg" hidden><div class="bar"><i id="upBar"></i></div><div id="upMsg" class="msg" style="margin-top:6px"></div></div>
@@ -403,14 +455,15 @@ dialog h3{margin:0 0 4px;font-size:19px}
 <section id="tl">
  <div id="tlbar">
   <button id="tlToggle" aria-expanded="true" title="收起後只看影片和字幕列表">收起時間軸 ▾</button>
-  <label><input type="checkbox" id="snapOn" checked> 自動吸附到前後字幕</label>
+  <label class="adv" title="拖動字幕塊時，靠近前後字幕會自動貼齊"><input type="checkbox" id="snapOn" checked> 拖動時貼齊前後字幕</label>
   <label>縮放 <input type="range" id="zoom" min="20" max="300" value="90" aria-label="時間軸縮放"></label>
-  <span>拖中間移動，拖兩側改長短；按住 Alt 暫時不吸附</span>
+  <span class="adv">拖中間移動，拖兩側改長短；按住 Alt 暫時不貼齊</span>
+  <button id="keysBtn" style="margin-left:auto">⌨ 快捷鍵</button>
  </div>
  <div id="track"><div id="tlEmpty">產生或載入字幕後，字幕塊會出現在這裡</div><div id="inner"><canvas id="ruler"></canvas><div id="aud" hidden></div><div id="cutsEl"></div><div id="blocks"></div><div id="snap"></div><div id="head"></div></div></div>
  <div id="help">
   <span><kbd>空白</kbd> 播放／暫停</span><span><kbd>←</kbd><kbd>→</kbd> 前後 1 秒</span><span><kbd>↑</kbd><kbd>↓</kbd> 上／下一條</span>
-  <span><kbd>A</kbd> 左切 <kbd>S</kbd> 右切 <kbd>D</kbd> 往右補滿</span><span><kbd>M</kbd> 標記 <kbd>N</kbd> 下一個標記</span>
+  <span><kbd>A</kbd> 從這裡開始出現 <kbd>S</kbd> 到這裡就消失 <kbd>D</kbd> 顯示到下一句</span><span><kbd>M</kbd> 標記 <kbd>N</kbd> 下一個標記</span>
   <span>文字裡 <kbd>Enter</kbd> 從游標切開（鎖定時是跳下一條），<kbd>Shift</kbd>+<kbd>Enter</kbd> 換行</span><span><kbd>Delete</kbd> 刪除選中</span><span><kbd>L</kbd> 收起／展開字幕列表</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> 復原</span>
  </div>
 </section>
@@ -442,17 +495,19 @@ dialog h3{margin:0 0 4px;font-size:19px}
 </dialog>
 <dialog id="dlg"><h3>複製字幕</h3><p class="msg">這裡不能直接下載。按「複製」，貼到記事本後存成 .srt 檔。</p><textarea id="dlgTxt" readonly style="width:100%;height:40vh;font:12px Geist,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px"></textarea><div class="row" style="margin-top:10px;justify-content:flex-end"><button id="dlgClose">關閉</button><button id="dlgCopy" class="pri">複製</button></div></dialog>
 <dialog id="genDlg">
- <h3>✨ 智能產生字幕</h3>
- <p class="msg">電腦會聽影片自動打字幕，專有名詞照節目詞庫修正。影片越長，等越久。</p>
+ <h3>✨ AI 處理</h3>
+ <p class="msg">電腦會聽影片自動打字幕（專有名詞照節目詞庫修正），再幫你找錯字。影片越長，等越久，大約是影片長度的一半到一倍。</p>
  <div id="genWarn" hidden>會取代目前的字幕。改過的地方不會不見：產生完按 Ctrl+Z 就能換回來。</div>
  <div class="row" style="margin-top:12px">
   <label class="field">節目<select id="show"></select></label>
   <label class="field">準確度<select id="model"></select></label>
  </div>
+ <label class="opt" style="margin-top:12px"><input type="checkbox" id="genCut" checked><span><b>同時找口頭禪、NG 重講</b><small>列在「順剪」分頁讓你勾選，不會自動剪掉。</small></span></label>
  <div id="genProg" hidden style="margin-top:14px"><div class="bar"><i id="genBar"></i></div><div id="genMsg" class="msg" style="margin-top:6px"></div></div>
- <div class="row" style="margin-top:16px;justify-content:flex-end"><button id="genClose">關閉</button><button id="gen" class="pri">開始產生字幕</button></div>
+ <div class="row" style="margin-top:16px;justify-content:flex-end"><button id="genClose">關閉</button><button id="gen" class="pri">開始 AI 處理</button></div>
 </dialog>
 <dialog id="askDlg"><h3 id="askT"></h3><p id="askM" class="msg"></p><div class="row" style="margin-top:16px;justify-content:flex-end"><button id="askNo">取消</button><button id="askOk" class="pri"></button></div></dialog>
+<dialog id="keysDlg"><h3>⌨ 快捷鍵</h3><div id="keysBody"></div><div class="row" style="margin-top:14px;justify-content:flex-end"><button id="keysClose" class="pri">關閉</button></div></dialog>
 <div id="toast" role="status"></div>
 <div id="dropAll">放開就會載入</div>
 
@@ -531,7 +586,8 @@ function setList(hide) {
 }
 function store() {
   const d = { subs, name, sel, media, locked, mediaB, mainCam, view, orig, cuts, cutPrev: $('cutPrev').checked };
-  try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify(d)); $('saved').textContent = subs.length ? '✓ 已自動儲存' : ''; } catch (e) { $('saved').textContent = '⚠ 沒辦法自動儲存'; }
+  if (typeof steps === 'function') steps();
   if (typeof schedCheck === 'function') schedCheck();
   window.claude?.hot?.snapshot?.(() => d);
 }
@@ -548,6 +604,36 @@ function warns(i) {
 }
 
 /* ---------- 畫面狀態 ---------- */
+let novice = localStorage.getItem('csub-adv') !== '1', chkDone = 0, exported = false;
+function setNovice(v) { novice = v; document.body.classList.toggle('novice', v); try { localStorage.setItem('csub-adv', v ? '' : '1'); } catch (e) {} }
+function steps() {
+  const done = [hasVid || !!subs.length, !!subs.length, !!subs.length && studio && !chk.length, exported];
+  const cur = done.findIndex(d => !d);
+  for (let k = 0; k < 4; k++) { const b = $('st' + (k + 1)); b.classList.toggle('done', done[k]); b.classList.toggle('cur', k === cur); }
+  const tips = ['把影片拖進來，或按「選擇影片」', studio ? '按「✨ AI 處理」，電腦會自動打字幕' : '網頁版請載入 SRT 字幕檔',
+    `播放檢查字幕；還有 ${chk.length} 處可能是錯字要確認`, '都檢查好了，按「輸出」'];
+  $('stTip').textContent = cur < 0 ? '✓ 完成！可以在「檔案 → 打開這支影片的資料夾」找到檔案' : '下一步：' + (cur === 2 && !studio ? '播放檢查字幕，改好就可以輸出' : tips[cur]);
+  const n = chk.length;
+  $('chkBanner').hidden = !(n && subs.length && $('chk').hidden);
+  $('chkBanner').textContent = `⚠ 還有 ${n} 處可能是錯字要確認` + (chkDone ? `（已處理 ${chkDone}／${chkDone + n}）` : '') + '　→ 帶我去看';
+}
+document.querySelectorAll('#steps button').forEach(b => b.onclick = () => {
+  const k = +b.dataset.st;
+  if (k === 1) pickVideo(); else if (k === 2) (studio ? openGen() : pickSrt());
+  else if (k === 3) { if (!subs.length) return toast('先做第 2 步產生字幕'); setTab(studio ? 'chk' : 'list'); }
+  else $('exportBtn').click();
+});
+$('chkBanner').onclick = () => { setTab('chk'); const c = chk[0]; if (c) { pick(c.i); seek(subs[c.i].s); } };
+function coach(force) { if (force || !localStorage.getItem('csub-coach')) { $('coach').hidden = false; } }
+$('coachOk').onclick = () => { $('coach').hidden = true; try { localStorage.setItem('csub-coach', '1'); } catch (e) {} };
+function showKeys() {
+  const k = [['空白鍵', '播放／暫停'], ['← →', '倒退／前進 1 秒'], ['↑ ↓', '上一條／下一條'], ['A', '從這裡開始出現'], ['S', '到這裡就消失'], ['D', '顯示到下一句'],
+    ['文字裡 Enter', '從游標切成兩條（只改字時：跳下一條）'], ['Shift+Enter', '字幕裡換行'], ['Delete', '刪除選中的字幕'], ['M / N', '標記／跳到下一個標記'], ['L', '收起／展開字幕列表'],
+    ['Ctrl+Z / Ctrl+Y', '復原／重做'], ['Ctrl+O / Ctrl+I', '開啟影片／匯入 SRT'], ['Ctrl+G', 'AI 處理'], ['Ctrl+K', '錯字檢查'], ['Ctrl+S', '儲存 SRT'], ['Ctrl+E', '輸出']];
+  $('keysBody').innerHTML = k.map(([a, b]) => `<span><kbd>${esc(a)}</kbd></span><span>${esc(b)}</span>`).join('');
+  $('keysDlg').showModal();
+}
+$('keysBtn').onclick = showKeys; $('keysClose').onclick = () => $('keysDlg').close();
 function stepper() {
   $('projName').textContent = name && (hasVid || subs.length) ? name : '';
   $('genOpen').disabled = !studio;
@@ -556,6 +642,7 @@ function stepper() {
   $('list').style.display = subs.length ? 'block' : 'none';
   $('dropSrt').hidden = !!subs.length;
   $('tlEmpty').style.display = subs.length ? 'none' : 'grid';
+  steps();
   if (!hasVid && subs.length) $('dropTip').textContent = media ? `請再選一次影片「${media.name}」，字幕已保留。` : '選擇要搭配這份字幕的影片。';
 }
 
@@ -757,25 +844,38 @@ inner.addEventListener('click', e => { if (!e.target.closest('.b')) seek((e.clie
 /* ---------- 編輯動作 ---------- */
 function resort(i) { const u = subs[i]; subs.sort((a, b) => a.s - b.s); sel = subs.indexOf(u); store(); renderList(); renderBlocks(); pick(sel); }
 function all() { renderList(); renderTl(); store(); btns(); tick(true); }
-function need() { if (!subs.length) { toast('還沒有字幕'); return false; } if (locked) { toast('時間已鎖定，先按「時間已鎖定」解除'); return false; } return true; }
-function setS() { if (!need()) return; push(); const u = subs[sel]; u.s = now(); if (u.e <= u.s) u.e = u.s + 2; resort(sel); flash(sel); toast(`左切：第 ${sel + 1} 條從 ${fmt(u.s)} 開始`); }
-function setE() { if (!need()) return; push(); const u = subs[sel]; u.e = Math.max(now(), u.s + 0.1); resort(sel); flash(sel); toast(`右切：第 ${sel + 1} 條到 ${fmt(u.e)} 結束`); }
+function need() { if (!subs.length) { toast('還沒有字幕'); return false; } if (locked) { toast('現在是「只改字」，要調時間請先按「我要調時間」'); return false; } return true; }
+function setS() { if (!need()) return; push(); const u = subs[sel]; u.s = now(); if (u.e <= u.s) u.e = u.s + 2; resort(sel); flash(sel); toast(`第 ${sel + 1} 條改成從 ${fmt(u.s)} 開始出現`); }
+function setE() { if (!need()) return; push(); const u = subs[sel]; u.e = Math.max(now(), u.s + 0.1); resort(sel); flash(sel); toast(`第 ${sel + 1} 條改成到 ${fmt(u.e)} 消失`); }
 function fill() {
   if (!need()) return; const u = subs[sel], nx = subs[sel + 1];
   if (!nx) { toast('這是最後一條，後面沒有字幕可以補滿'); return; }
   if (Math.abs(nx.s - u.e) < 0.001) { toast(`第 ${sel + 1} 條已經接到下一條了`); return; }
   push(); const was = u.e; u.e = nx.s; store(); renderList(); renderBlocks(); pick(sel); flash(sel);
-  toast(`往右補滿：第 ${sel + 1} 條結束 ${fmt(was)} → ${fmt(u.e)}`);
+  toast(`顯示到下一句：第 ${sel + 1} 條結束 ${fmt(was)} → ${fmt(u.e)}`);
 }
 function shift(d) {
   if (!need()) return; push(); const min = Math.min(...subs.map(u => u.s)); if (min + d < 0) d = -min;
-  subs.forEach(u => { u.s += d; u.e += d; }); all(); toast(`整片字幕${d < 0 ? '提早' : '延後'} ${Math.abs(d).toFixed(1)} 秒`);
+  subs.forEach(u => { u.s += d; u.e += d; }); all(); toast(`全部字幕一起往${d < 0 ? '前' : '後'}移了 ${Math.abs(d).toFixed(1)} 秒，按 Ctrl+Z 可以還原`);
 }
 $('setS').onclick = setS; $('setE').onclick = setE; $('fill').onclick = fill;
 $('play').onclick = toggle; $('back').onclick = () => seek(now() - 2);
-document.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => shift(+b.dataset.sh));
+let shiftOk = false;
+document.querySelectorAll('[data-sh]').forEach(b => b.onclick = async () => {
+  $('morePop').hidden = true;
+  if (!shiftOk && !await ask('全部字幕一起移動', `會把全部 ${subs.length} 條字幕一起往${+b.dataset.sh < 0 ? '前' : '後'}移 ${Math.abs(+b.dataset.sh)} 秒。只想調一條的話，請用「從這裡開始出現／到這裡就消失」。`, '全部一起移動')) return;
+  shiftOk = true; shift(+b.dataset.sh);
+});
+$('moreBtn').onclick = e => { e.stopPropagation(); const h = !$('morePop').hidden; $('morePop').hidden = h; $('moreBtn').setAttribute('aria-expanded', String(!h)); };
+addEventListener('click', e => { if (!e.target.closest('#more')) $('morePop').hidden = true; });
+$('splitNow').onclick = () => {
+  if (!need()) return; const ta = rowEl(sel)?.querySelector('textarea');
+  if (!ta) return; const c = ta.selectionStart;
+  if (!(c > 0 && c < ta.value.length)) { toast('先在右邊字幕文字裡點一下要切開的位置，再按這裡'); ta.focus(); return; }
+  splitAtCursor(ta);
+};
 $('undo').onclick = undo; $('redo').onclick = redo;
-$('add').onclick = () => { if (locked) return need(); push(); const p = subs[sel], s = p ? p.e + 0.1 : now();
+$('add').onclick = () => { $('morePop').hidden = true; if (locked) return need(); push(); const p = subs[sel], s = p ? p.e + 0.1 : now();
   subs.splice(p ? sel + 1 : 0, 0, { s, e: s + 2, t: '新字幕' }); sel = p ? sel + 1 : 0; resort(sel); rowEl(sel)?.querySelector('textarea').select(); };
 function delSel() { if (!need()) return; push(); subs.splice(sel, 1); fix(); all(); toast(`已刪除第 ${sel + 1} 條，按 Ctrl+Z 可以救回`); }
 $('del').onclick = delSel;
@@ -797,10 +897,11 @@ function nextText(ta) {           // 鎖定時：Enter 跳到下一條
 }
 function setLock(v) {
   locked = v; document.body.classList.toggle('locked', v);
-  $('lock').classList.toggle('on', v); $('lock').querySelector('span').textContent = v ? '時間已鎖定（點這裡解除）' : '只改字（鎖定時間）';
+  $('lock').classList.toggle('on', v); $('lock').querySelector('span').textContent = v ? '只改字中（點這裡調時間）' : '可以調時間（點這裡鎖定）';
   document.querySelectorAll('.tm input').forEach(x => x.readOnly = v); store();
 }
-$('lock').onclick = () => { setLock(!locked); toast(locked ? '時間已鎖定，現在只能改字' : '已解除鎖定，可以調整時間'); };
+$('lock').onclick = () => { setLock(!locked); toast(locked ? '只改字：時間不會被動到' : '可以調時間了'); };
+$('unlock2').onclick = () => { setLock(false); toast('可以調時間了'); };
 
 /* ---------- 開檔 ---------- */
 const pickVideo = () => { $('file').accept = 'video/*,audio/*,.srt'; $('file').click(); };
@@ -874,14 +975,33 @@ $('gen').onclick = async () => {
   if (j.state !== 'done') { $('genMsg').textContent = j.msg || '失敗'; return; }
   if (subs.length) push();
   subs = j.result.subs.map(u => ({ s: Math.max(0, u.s + moff), e: u.e + moff, t: u.t })).filter(u => u.e > 0); name = media.name.replace(/\.[^.]+$/, ''); sel = 0; setOrig(); all();
-  $('genProg').hidden = true; $('genDlg').close(); toast(`產生了 ${subs.length} 條字幕，開始邊看邊修吧`);
+  chkDone = 0; exported = false; chkSkip.clear();
+  if (novice && !locked) setLock(true);
+  let cutMsg = '';
+  if ($('genCut').checked && subs.length) {
+    $('genBar').style.width = '0'; $('genMsg').textContent = '找口頭禪和 NG 重講…'; $('gen').disabled = true; genBusy = true;
+    cuts = []; const st = await runRoughcut(true);
+    genBusy = false; $('gen').disabled = false;
+    cutMsg = st ? (cuts.length ? `，順剪建議 ${cuts.length} 筆` : '，沒有找到口頭禪或 NG') : '';
+  }
+  $('genProg').hidden = true; $('genDlg').close();
+  await runCheck();
+  setTab(chk.length ? 'chk' : 'list');
+  toast(`AI 處理好了：${subs.length} 條字幕` + (chk.length ? `，${chk.length} 處可能是錯字` : '') + cutMsg);
+  coach();
 };
 
 /* ---------- 雙機 ---------- */
+let camOpen = false;
+$('camAdj').onclick = () => { camOpen = !camOpen; camsUi(); };
 function camsUi() {
   $('cams').hidden = !(studio && media?.id && mediaB);
-  $('camHasB').hidden = !mediaB;
+  $('camHasB').hidden = !mediaB || !camOpen; $('camInfo').hidden = !camOpen;
+  $('camAdj').textContent = camOpen ? '收起' : '調整…'; $('camAdj').setAttribute('aria-expanded', String(camOpen));
   if (!mediaB) { $('camInfo').textContent = ''; return; }
+  { const o = mediaB.off, nm = { A: 'A 機', B: 'B 機', S: '✨ 智能' };
+    $('camSumTxt').innerHTML = (mediaB.ok === false ? '<span class="bad">⚠ 自動對齊沒把握，請按「調整…」確認</span>' : '<span class="ok">已對齊 ✓</span>') +
+      `　B 機${Math.abs(o) < 0.005 ? '和 A 機同時開始' : o > 0 ? `晚 ${o.toFixed(2)} 秒` : `早 ${(-o).toFixed(2)} 秒`}　聲音：${nm[mainCam]}　畫面：${nm[view]}`; }
   $('viewA').classList.toggle('on', view === 'A'); $('viewB').classList.toggle('on', view === 'B');
   $('mainA').classList.toggle('on', mainCam === 'A'); $('mainB').classList.toggle('on', mainCam === 'B'); $('mainS').classList.toggle('on', mainCam === 'S');
   const o = mediaB.off;
@@ -970,6 +1090,7 @@ function setTab(which) {            // 'list' | 'chk' | 'cut'（true＝錯字檢
   $('tabChk').classList.toggle('on', which === 'chk'); $('tabList').classList.toggle('on', which === 'list'); $('tabCut').classList.toggle('on', which === 'cut');
   if (which === 'chk') runCheck();
   if (which === 'cut') drawCuts();
+  steps();
 }
 $('tabList').onclick = () => setTab('list'); $('tabChk').onclick = () => setTab('chk'); $('tabCut').onclick = () => setTab('cut');
 function schedCheck() { if (!studio) return; clearTimeout(chkT); chkT = setTimeout(runCheck, 700); }
@@ -982,6 +1103,7 @@ async function runCheck() {
   drawCheck();
 }
 function drawCheck(msg) {
+  if (typeof steps === 'function') setTimeout(steps);
   const n = chk.length, nAuto = chk.filter(c => c.kind === '錯字').length;
   $('nChk').textContent = n ? n : '';
   $('chkAll').disabled = !nAuto;
@@ -998,13 +1120,13 @@ function drawCheck(msg) {
 function applyFix(c) { const u = subs[c.i]; if (!u || u.t.slice(c.a, c.b) !== c.found) return false; u.t = u.t.slice(0, c.a) + c.fix + u.t.slice(c.b); return true; }
 $('chkList').onclick = e => {
   const acc = e.target.closest('[data-acc]'), skip = e.target.closest('[data-skip]'), row = e.target.closest('.ck');
-  if (acc) { const c = chk[+acc.dataset.acc]; push(); if (applyFix(c)) { renderList(); store(); toast(`第 ${c.i + 1} 條：${c.found} → ${c.fix || '（刪掉）'}`); } runCheck(); return; }
-  if (skip) { chkSkip.add(ckKey(chk[+skip.dataset.skip])); chk.splice(+skip.dataset.skip, 1); drawCheck(); return; }
+  if (acc) { const c = chk[+acc.dataset.acc]; push(); if (applyFix(c)) { chkDone++; renderList(); store(); toast(`第 ${c.i + 1} 條：${c.found} → ${c.fix || '（刪掉）'}`); } runCheck(); return; }
+  if (skip) { chkSkip.add(ckKey(chk[+skip.dataset.skip])); chk.splice(+skip.dataset.skip, 1); chkDone++; drawCheck(); return; }
   if (row) { const c = chk[+row.dataset.k]; pick(c.i); seek(subs[c.i].s); }
 };
 $('chkAll').onclick = () => {
   const list = chk.filter(c => c.kind === '錯字').sort((x, y) => y.i - x.i || y.a - x.a);   // 從後面改起，位置不會跑掉
-  if (!list.length) return; push(); let n = 0; for (const c of list) if (applyFix(c)) n++;
+  if (!list.length) return; push(); let n = 0; for (const c of list) if (applyFix(c)) n++; chkDone += n;
   renderList(); store(); toast(`已接受 ${n} 處錯字，按 Ctrl+Z 可以還原`); runCheck();
 };
 $('chkRe').onclick = () => { chkSkip.clear(); runCheck(); };
@@ -1078,23 +1200,25 @@ $('cutList').onclick = e => {
 $('cutAll').onclick = () => { cuts.forEach(c => c.on = true); store(); drawCuts(); };
 $('cutNone').onclick = () => { cuts.forEach(c => c.on = false); store(); drawCuts(); };
 $('cutPrev').onchange = () => store();
-async function runRoughcut() {
+async function runRoughcut(quiet) {
+  quiet = quiet === true;
   if (!studio) { toast('網頁版不能做 AI 順剪'); return; }
   if (!media?.id) { toast('先開啟影片'); pickVideo(); return; }
-  if (cuts.length && !await ask('重新分析順剪', '會用新的分析結果取代目前的順剪清單（你勾選、取消的設定會不見）。', '重新分析')) return;
-  setTab('cut');
+  if (!quiet && cuts.length && !await ask('重新分析順剪', '會用新的分析結果取代目前的順剪清單（你勾選、取消的設定會不見）。', '重新分析')) return;
+  if (!quiet) setTab('cut');
   $('cutRun').disabled = true; $('cutProg').hidden = false; $('cutBar').style.width = '0'; $('cutMsg').textContent = '準備中…';
   const moff = offOf(mainCam);
   const job = await api('/api/roughcut', { id: mainId(), show: $('show').value, model: $('model').value, lang: new URLSearchParams(location.search).get('lang') || 'zh' });
-  const j = job.id ? await poll(job.id, 'cutBar', 'cutMsg') : { state: 'error', msg: job.error };
+  const j = job.id ? await poll(job.id, quiet ? 'genBar' : 'cutBar', quiet ? 'genMsg' : 'cutMsg') : { state: 'error', msg: job.error };
   $('cutRun').disabled = false; $('cutProg').hidden = true;
   if (j.state !== 'done') { toast('順剪分析失敗：' + (j.msg || '')); return; }
   cuts = j.result.cuts.map(c => ({ ...c, s: Math.max(0, c.s + moff), e: c.e + moff }));
   store(); drawCuts();
   const st = cutStats();
+  if (quiet) return st;
   toast(cuts.length ? `找到 ${cuts.length} 筆，先勾了 ${st.n} 處（${st.sec.toFixed(1)} 秒），請逐筆確認` : '沒有找到口頭禪或 NG 重講');
 }
-$('cutRun').onclick = runRoughcut;
+$('cutRun').onclick = () => runRoughcut();
 function cutSel() {
   const u = subs[sel]; if (!u) return;
   cuts.push({ s: u.s, e: u.e, why: '手動', text: u.t, on: true }); cuts.sort((a, b) => a.s - b.s);
@@ -1149,7 +1273,7 @@ async function newProject() {
   if (vid.src.startsWith('blob:')) URL.revokeObjectURL(vid.src);
   vid.pause(); vid.removeAttribute('src'); vid.load(); vid.style.display = 'none'; hasVid = false; clockT = 0; clockOn = false;
   subs = []; orig = null; cuts = []; name = ''; sel = 0; media = null; mediaB = null; mainCam = 'A'; view = 'A'; hist = []; fut = [];
-  setLock(false); $('gen').disabled = true; camsUi(); all(); drawCuts(); playBtn(); toast('已開新專案');
+  chkDone = 0; exported = false; setLock(false); $('gen').disabled = true; camsUi(); all(); drawCuts(); playBtn(); toast('已開新專案');
 }
 
 /* ---------- 選單 ---------- */
@@ -1157,12 +1281,13 @@ const ACTS = {
   openVideo: pickVideo, importSrt: pickSrt, addB: () => $('fileB').click(),
   export: () => $('exportBtn').click(),
   saveSrt, check: () => setTab('chk'),
-  roughcut: runRoughcut, cutSel, cutClear, cutPane: () => setTab('cut'),
+  roughcut: () => runRoughcut(), cutSel, cutClear, cutPane: () => setTab('cut'),
   cutPrev: () => { $('cutPrev').checked = !$('cutPrev').checked; store(); },
   projFolder: () => { if (media?.id) api('/api/open-folder', { which: 'project', id: media.id }); },
   outFolder: () => { api('/api/open-folder', {}); toast('已打開「輸出」資料夾'); },
   dataFolder: () => { api('/api/open-folder', { which: 'data' }); toast('已打開專有名詞資料夾，改完重新產生字幕就會用到'); },
   newProject, gen: openGen, revert, clear: clearSubs,
+  adv: () => { setNovice(!novice); toast(novice ? '新手模式：只顯示常用功能' : '完整模式：顯示全部功能'); }, keys: showKeys, coach: () => coach(true),
   undo, redo, setS, setE, fill, add: () => $('add').click(), merge: () => $('merge').click(), del: delSel, mark: () => toggleMark(),
   lock: () => $('lock').click(),
   viewList: () => setList(!document.body.classList.contains('listHidden')),
@@ -1175,7 +1300,7 @@ function menuState(pop) {
     if (b.dataset.only) b.hidden = !studio;
     if (b.dataset.need) b.disabled = !ok[b.dataset.need];
   });
-  const chk = { cutPrev: $('cutPrev').checked, lock: locked, viewList: !document.body.classList.contains('listHidden'), viewTl: !document.body.classList.contains('tlHidden'), viewFollow: $('follow').checked };
+  const chk = { adv: !novice, cutPrev: $('cutPrev').checked, lock: locked, viewList: !document.body.classList.contains('listHidden'), viewTl: !document.body.classList.contains('tlHidden'), viewFollow: $('follow').checked };
   pop.querySelectorAll('.chk').forEach(b => b.setAttribute('aria-checked', String(!!chk[b.dataset.act])));
 }
 function closeMenus() { document.querySelectorAll('.menu.open').forEach(m => { m.classList.remove('open'); m.querySelector('.mb').setAttribute('aria-expanded', 'false'); }); }
@@ -1245,7 +1370,7 @@ $('expGo').onclick = async () => {
   const j = job.id ? await poll(job.id, 'expBar', 'expMsg') : { state: 'error', msg: job.error };
   $('expGo').disabled = false;
   if (j.state !== 'done') { $('expMsg').textContent = j.msg; return; }
-  $('expBar').style.width = '100%'; $('expMsg').textContent = '完成！檔案放在：' + j.result.folder;
+  $('expBar').style.width = '100%'; exported = true; steps(); $('expMsg').textContent = '完成！檔案放在：' + j.result.folder;
   const d = $('expDone'); d.innerHTML = ''; d.hidden = false;
   const link = (href, label) => { const a = document.createElement('a'); a.href = href; a.textContent = label; a.style.color = '#c4b5fd'; a.download = ''; d.appendChild(a); };
   const kinds = { srt: '下載字幕檔', video: '下載含字幕影片', clean: '下載沒字幕影片' };
@@ -1268,7 +1393,7 @@ async function exportCut(wantSrt, wantVid, wantClean) {
   const j = job.id ? await poll(job.id, 'expBar', 'expMsg') : { state: 'error', msg: job.error };
   $('expGo').disabled = false;
   if (j.state !== 'done') { $('expMsg').textContent = j.msg; return; }
-  $('expBar').style.width = '100%';
+  $('expBar').style.width = '100%'; exported = true; steps();
   $('expMsg').textContent = `完成！順剪版長度 ${fmt(j.result.length)}，共 ${j.result.shots} 個鏡頭。檔案放在：${j.result.folder}`;
   const d = $('expDone'); d.innerHTML = ''; d.hidden = false;
   const kinds = { srt: '下載順剪字幕檔', video: '下載順剪含字幕影片', clean: '下載順剪沒字幕影片' };
@@ -1352,7 +1477,7 @@ async function start(d) {
     setTimeout(() => toast('已接續上次的工作'), 400);
   } else if (!studio) { subs = SAMPLE.map(([s, e, t]) => ({ s, e, t })); name = '範例字幕'; }
   $('gen').disabled = !(studio && media?.id);
-  camsUi(); fix(); all(); drawCuts(); requestAnimationFrame(loop);
+  setNovice(novice); camsUi(); fix(); all(); drawCuts(); requestAnimationFrame(loop);
 }
 const hot = window.claude?.hot;
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
