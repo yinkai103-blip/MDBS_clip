@@ -67,7 +67,7 @@ def main():
 
     tp = CORPUS / "陷阱句.txt"
     if tp.exists():
-        for line in tp.read_text(encoding="utf-8-sig").splitlines():
+        for no, line in enumerate(tp.read_text(encoding="utf-8-sig").splitlines(), 1):
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
@@ -80,6 +80,10 @@ def main():
             if teachers and not any(teachers == list(ts) or set(teachers) <= set(ts) for _, _, ts, _ in combos):
                 pools = [(f"{show or '共通'}＋{'、'.join(teachers)}",
                           [r for r in auto if applies(r["節目"], show, tuple(teachers))])]
+            if not pools:                       # 標記寫錯（例如節目名打錯）：這句一次都沒測到，要報錯
+                bad += 1
+                print(f"✘ 陷阱句.txt 第 {no} 行：標記「[{tag}]」對不到任何節目或老師組合，這句沒有被測到（請檢查節目名、老師名）")
+                continue
             cases += 1
             run("陷阱句", src, want, pools)
     srts = sorted(CORPUS.glob("*.srt"))
