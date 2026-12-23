@@ -1,7 +1,7 @@
 # manifest.json 版本號變了（或手動按 Run workflow），就打包並建立 GitHub Release：
 #   subtitle-studio.zip          免安裝版（雙擊啟動檔，會自動更新）
 #   SubtitleStudio-Setup.exe     Windows 安裝檔
-#   SubtitleStudio-mac.dmg       Mac（Apple 晶片）
+#   SubtitleStudio-mac-intel.dmg Mac（Intel；Apple 晶片 Mac 也能用，會透過 Rosetta 執行）
 # 新使用者下載：https://github.com/<帳號>/<repo>/releases/latest
 name: 打包分享版
 on:
@@ -37,8 +37,7 @@ jobs:
 
           **下載哪一個？**
           - Windows：SubtitleStudio-Setup.exe（安裝檔）
-          - Mac（Apple 晶片，M1 以後）：SubtitleStudio-mac.dmg
-          - Mac（Intel）：SubtitleStudio-mac-intel.dmg
+          - Mac：SubtitleStudio-mac-intel.dmg（Intel 和 Apple 晶片 Mac 都能用；Apple 晶片第一次打開若要求安裝 Rosetta，按「安裝」）
           - 其他／想用免安裝版：subtitle-studio.zip"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/subtitle-studio.zip --clobber
@@ -84,8 +83,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15              # Apple 晶片（M1 以後）
-            dmg: SubtitleStudio-mac.dmg
+          # Apple 晶片版暫停：GitHub 的 arm64 打包機器常排不到。要恢復就加回 os: macos-15、dmg: SubtitleStudio-mac.dmg
           - os: macos-15-intel        # Intel Mac
             dmg: SubtitleStudio-mac-intel.dmg
     runs-on: ${{ matrix.os }}
