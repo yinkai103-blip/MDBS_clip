@@ -33,7 +33,8 @@ MODELS = {"準確（較慢）": "large-v3-turbo", "快速（較不準）": "smal
 SIZES = {"小": 16, "中": 20, "大": 24}
 
 import auto_subtitle as A  # noqa: E402
-import dbsync  # noqa: E402
+import dbsync
+import numfmt  # noqa: E402
 import learn  # noqa: E402
 
 try:
@@ -243,6 +244,9 @@ def check_subs(subs, show, teachers=()):
                     continue
                 out.append({"i": i, "a": m.start(), "b": m.end(), "found": m.group(0), "fix": fix,
                             "kind": "錯字" if how == "auto" else "待確認", "note": note, "rule": rid})
+        for a, z, found, fix in numfmt.suggest(t):
+            out.append({"i": i, "a": a, "b": z, "found": found, "fix": fix, "kind": "待確認",
+                        "note": "數字寫法統一成阿拉伯數字，數值不改", "rule": "共通｜數字寫法｜阿拉伯數字"})
         m = re.search(r"[，。、；]+$", t)
         if m:
             out.append({"i": i, "a": m.start(), "b": m.end(), "found": m.group(0), "fix": "", "kind": "標點", "note": "字幕句尾不加標點"})

@@ -9,7 +9,7 @@ datas = [
     (ROOT + "/data", "data"),
     (ROOT + "/manifest.json", "."),
 ]
-binaries, hidden = [], ["auto_subtitle", "paths", "roughcut", "dbsync", "learn", "numpy", "certifi"]
+binaries, hidden = [], ["auto_subtitle", "paths", "roughcut", "dbsync", "learn", "numfmt", "numpy", "certifi"]
 for pkg in ("faster_whisper", "ctranslate2", "opencc", "imageio_ffmpeg", "av", "tokenizers", "onnxruntime"):
     d, b, h = collect_all(pkg)
     datas += d; binaries += b; hidden += h

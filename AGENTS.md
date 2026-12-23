@@ -11,6 +11,7 @@
 | `data/teachers.csv` | 老師／來賓名單 | 老師, 別名, 常上節目（多個用「、」）, 主攻主題, 專屬用語, 常見誤聽, 寫法來源 |
 | `data/learned/` | 各台電腦收上來的學習紀錄（改了哪些字） | 見該資料夾 README |
 | `data/corpus/` | 校對好的字幕＋`陷阱句.txt`（誤傷測試的標準答案） | 見該資料夾 README |
+| `tools/numfmt.py` | 中文數字→阿拉伯數字的待確認規則（8成、24小時、132億），工作室與 check_subs 共用 | 改規則後用下面驗證跑一次 |
 | `tools/measure.py` | 準確度量測：每 100 字要人工改幾字（辨識原稿→定稿、AI 稿→定稿）、confirm 規則接受率 | `python3 tools/measure.py [紀錄資料夾…]` |
 | `tools/learn_stats.py` | 照門檻算出「可收成待確認的新詞」「可升級 auto 的規則」、新來賓 | `python3 tools/learn_stats.py [紀錄資料夾…]` |
 | `tools/corpus_test.py` | 誤傷測試：陷阱句＋校對好的字幕，auto 規則一處都不能改動 | 有改動時結束碼 1 |

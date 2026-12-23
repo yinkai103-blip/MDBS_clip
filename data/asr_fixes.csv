@@ -35,3 +35,5 @@
 共通,(?i)(?<![A-Za-z])api(?![A-Za-z]),API,auto,
 共通,(?i)(?<![A-Za-z])llm(?![A-Za-z]),LLM,auto,
 共通,(?i)(?<![A-Za-z])etf(?![A-Za-z]),ETF,auto,
+新小奇,(?i)(?<![A-Za-z])highlight(?=(?:跟|與|和)?\s*時間表),Pipeline,confirm,企業訪談裡研發管線的 Pipeline 容易聽成 highlight；要聽原音確認
+共通,(?i)(\d)\s*kda(?![A-Za-z]),\1 kDa,confirm,分子量單位統一寫法（數字與 kDa 之間空一格），數值不改

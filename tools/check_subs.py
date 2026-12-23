@@ -19,6 +19,7 @@ src, show, out = pathlib.Path(args[0]), opt("--show"), opt("--fix")
 here = pathlib.Path(__file__).parent
 sys.path.insert(0, str(here.resolve()))
 import paths  # noqa: E402
+import numfmt  # noqa: E402
 rules = [r for r in csv.DictReader(open(paths.DATA/"asr_fixes.csv", encoding="utf-8-sig"))
          if r["節目"] == "共通" or r["節目"] == show]
 for r in rules: r["re"] = re.compile(r["尋找（Regex）"])
@@ -41,11 +42,14 @@ for i, line in enumerate(lines):
         if r["re"].search(line):
             tag = "自動" if r["處理方式"] == "auto" else "待確認"
             note = f"（{r['說明']}）" if r["說明"] else ""
-            found = r["re"].search(line).group(0)
-            if found == r["re"].sub(r["取代為"], found): continue  # 已是正確寫法
-            report(n, tag, f"{found} → {r['re'].sub(r['取代為'], found)}{note}", line.strip())
+            m = r["re"].search(line)
+            found, fix = m.group(0), m.expand(r["取代為"])      # 用比對結果展開，前後文條件才不會失效
+            if found == fix: continue  # 已是正確寫法
+            report(n, tag, f"{found} → {fix}{note}", line.strip())
             if out and r["處理方式"] == "auto":
                 line = r["re"].sub(r["取代為"], line)
+    for _, _, found, fix in numfmt.suggest(line):
+        report(n, "待確認", f"{found} → {fix}（數字寫法）", line.strip())
     if out: line = re.sub(r"[，。、；]+$", "", line)
     elif re.search(r"[，。、；]$", line): report(n, "排版", "句尾多餘標點", line.strip())
     if len(line.strip()) > MAX_CHARS: report(n, "排版", f"{len(line.strip())} 字，超過 {MAX_CHARS} 字", line.strip())
