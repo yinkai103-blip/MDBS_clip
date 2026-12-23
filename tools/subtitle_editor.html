@@ -427,6 +427,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
     <div class="row" style="gap:8px"><button id="cutRun" class="pri">✨ AI 智能順剪</button><label class="msg" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cutPrev" checked> 預覽時跳過剪掉的地方</label></div>
     <div id="cutSum" class="msg"></div>
     <div id="cutProg" hidden><div class="bar"><i id="cutBar"></i></div><div id="cutMsg" class="msg" style="margin-top:4px"></div></div>
+    <div class="row" style="gap:8px"><button id="adRun" title="要投放廣告的版本才需要。依字幕內容找出療效承諾、優勢宣稱等段落">⚠ 標出投廣風險</button><span class="msg">要投廣的影片才按</span></div>
     <div class="row" style="gap:6px"><button id="cutAll">全部勾選</button><button id="cutNone">全部取消</button><span class="msg">勾選的會剪掉；點一筆可以跳過去聽</span></div>
    </div>
    <div id="cutList"></div>
@@ -1256,7 +1257,7 @@ function drawCuts() {
   $('cutAll').disabled = $('cutNone').disabled = !cuts.length;
   if (!$('cutp').hidden) $('cutList').innerHTML = cuts.map((c, i) => `<div class="cu ${c.on ? 'on' : 'off'}" data-i="${i}"><input type="checkbox" data-c="${i}" ${c.on ? 'checked' : ''} aria-label="剪掉這段">
     <div><div class="cuh"><span class="num">${fmt(c.s)}–${fmt(c.e)}</span><span class="tag t-${c.why.split(' ')[0]}">${esc(c.why)}</span>${c.sure ? `<span>${esc(c.sure)}</span>` : ''}</div>
-    <div class="cut-t">${esc(c.text || '')}</div>${c.keep ? `<small>留下後面那次：${esc(c.keep)}</small>` : ''}</div>
+    <div class="cut-t">${esc(c.text || '')}</div>${c.note ? `<small>${esc(c.note)}｜剪之前聽前後文，限定語要一起保留或一起剪</small>` : ''}${c.keep ? `<small>留下後面那次：${esc(c.keep)}</small>` : ''}</div>
     <button data-play="${i}">▶ 聽聽看</button></div>`).join('');
   renderCutsTl();
 }
@@ -1284,13 +1285,27 @@ async function runRoughcut(quiet) {
   const j = job.id ? await poll(job.id, quiet ? 'genBar' : 'cutBar', quiet ? 'genMsg' : 'cutMsg') : { state: 'error', msg: job.error };
   $('cutRun').disabled = false; $('cutProg').hidden = true;
   if (j.state !== 'done') { toast('順剪分析失敗：' + (j.msg || '')); return; }
-  cuts = j.result.cuts.map(c => ({ ...c, s: Math.max(0, c.s + moff), e: c.e + moff }));
+  cuts = withAd(j.result.cuts.map(c => ({ ...c, s: Math.max(0, c.s + moff), e: c.e + moff })), cuts.filter(c => c.why === '投廣風險'));
   store(); drawCuts();
   const st = cutStats();
   if (quiet) return st;
   toast(cuts.length ? `找到 ${cuts.length} 筆，先勾了 ${st.n} 處（${st.sec.toFixed(1)} 秒），請逐筆確認` : '沒有找到口頭禪或 NG 重講');
 }
 $('cutRun').onclick = () => runRoughcut();
+function withAd(list, ad) {         // 併入投廣風險段落；勾選的風險段落裡面已經有的其他片段拿掉，秒數才不會重複算
+  const on = ad.filter(c => c.on);
+  return [...list.filter(c => !on.some(r => c.s >= r.s - 0.05 && c.e <= r.e + 0.05)), ...ad].sort((a, b) => a.s - b.s);
+}
+async function runAdRisk() {
+  if (!studio) { toast('網頁版不能標投廣風險'); return; }
+  if (!subs.length) { toast('先產生或載入字幕'); return; }
+  const r = await api('/api/adrisk', { subs: subs.map(u => ({ s: u.s, e: u.e, t: u.t })) }).catch(() => null);
+  if (!r?.cuts) { toast('標記失敗'); return; }
+  cuts = withAd(cuts.filter(c => c.why !== '投廣風險'), r.cuts);
+  store(); drawCuts();
+  toast(r.cuts.length ? `標出 ${r.cuts.length} 段投廣風險，高風險 ${r.cuts.filter(c => c.on).length} 段已勾選，請逐段確認` : '沒有找到關鍵字；不代表沒有風險，仍要人工看');
+}
+$('adRun').onclick = runAdRisk;
 function cutSel() {
   const u = subs[sel]; if (!u) return;
   cuts.push({ s: u.s, e: u.e, why: '手動', text: u.t, on: true }); cuts.sort((a, b) => a.s - b.s);

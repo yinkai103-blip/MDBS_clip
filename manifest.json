@@ -1,7 +1,7 @@
 {
- "version": "2026.12.23.22",
+ "version": "2026.12.23.23",
  "notes": [
-  "數字寫法待確認（8成、24小時、132億、10%）、生技訪談詞彙與規則、投廣風險檢查清單"
+  "順剪可標出投廣風險段落；數字寫法規則補上連著講的劑量、期別、月份、年份"
  ],
  "requirements": [
   "faster-whisper",
@@ -20,20 +20,20 @@
   "tools/learn_stats.py": "fd2e0ab0b2840a254a737ecd8dccf9ad263882ee6f93d61730bdba9dca600458",
   "tools/make_manifest.py": "6c685ec55e87ae04cf285f2e5f4bdf5aec6a2a4ec2b8984ef7019fa878341401",
   "tools/measure.py": "a20b7e9e6082335807a62be8cf5abdc59ff54b6b3ff25681faf7ecb057dc8b64",
-  "tools/numfmt.py": "a41fd374b131108e2ad2a378b01a7af54768e984661f8ded42de4fd434c9b53c",
+  "tools/numfmt.py": "048fb94fb48758103bf2780eec854d33fb6dc73dc5333596b7ff4c9a866e2c6d",
   "tools/paths.py": "ed7032486b235d4d50acfd8804fb64c996e5e62256043bb6ae594b16156f8e6d",
-  "tools/roughcut.py": "14b1437613cda1d9499124cc4ec91bc4486df62a50891dff9ae8c9e6d784ea17",
+  "tools/roughcut.py": "ba412b1029959902823c2d180d32aeeb9d8727bcc68d130fe167447d66ed7871",
   "tools/rules_check.py": "03071d15396a93fbd9ae10e08ac9516a4253b314c1d6284f03025dd3837794d6",
   "tools/rules_lint.py": "f41e3a4bf2d1d26dc6c466eeb537e464b22e33b11d54c69ca2c9a7e1ef3fa6af",
-  "tools/studio.py": "3114333ae228657edafce79bc683930b2337ab5ac66fb24aade1a4ea2e5b1766",
+  "tools/studio.py": "c099d8d7f743fb750755f8570fa0e87de68b3e9867ed5654955ddb49319f469f",
   "tools/updater.py": "96669448386128b6342f66e697cb09b1f20d5c31ece80ca4910302dce2ff32fb",
-  "tools/subtitle_editor.html": "ef70fc3c38df18f349175d2766347455e4d9a903b54102f9f1c5e416b4fbd2e7",
+  "tools/subtitle_editor.html": "ee227dcad05c2f6dff5b683c76bf00b6b68d7a72ef85fb47c7305b4a44119b1d",
   "data/asr_fixes.csv": "2ec572da19f70ab49b2965275b6d3ec4361c19a9b6cd036cfbf7950eb4bb1b1a",
   "data/glossary.csv": "94d358aa4e47ef6a5cdbb67135a4e754b5903b83eebce695fccd915388743a98",
   "data/programs.csv": "59105dad25170a51ec200fad5d6106c4c32e77cc1e1ebc0b9cad3a93538bd341",
   "data/teachers.csv": "f077542d50aa03131bc367eb14d777abba1c9967d362dae12a1d531b5cce9f19",
-  "docs/AI協作討論.md": "4f12cd87f6cc057c4dc5556b3b1a7a28f2c13461f1d2114040ff5aa399f73a0a",
-  "docs/SOP_校對規則.md": "dccf971a37e6037f1514087c490bdaa7fe1c37af341663faa646fcacfc1111ed",
+  "docs/AI協作討論.md": "584395b89a9e93a3ccea66f65d4cc7abfbaafee5db089cc0c6145f40431f518e",
+  "docs/SOP_校對規則.md": "b330de8a489b6d65130a565bbd1f9a32cec580d161ec1d052a6a52ea6745403d",
   "docs/介面改版提案.md": "0e6ff330a4496dc09248ba66f7a211d663d0e86970e80970f094ea5e5fe07200",
   "docs/使用說明.md": "42a950df8e006ce6c060e472bc20a4340b74778c30200ecb204e504c0cf4e11e",
   "docs/字幕資料庫_學習循環規劃.md": "67dddb123fe62954a8f610052e0e3ecb2aeffd295bd165e0737eaef52d4165fa",

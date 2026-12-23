@@ -41,6 +41,11 @@ RULES = [
 ]
 # 百分之十→10%（百分之百、百分之零點五不動）
 PERCENT = re.compile(f"百分之({_N})(?![點零一二兩三四五六七八九十百千])")
+SERIES = re.compile(f"{_PRE}((?:{_N}(?:到|至|或是|或者|或|、| )+)+){_N}(?=單位|倍|億)")
+PHASE = [re.compile(r"([一二三四])(?=[abAB]?期臨床)"), re.compile(r"(?<=臨床第)([一二三四])(?=[abAB]?期)"),
+         re.compile(r"(?<=第)([一二三])(?=[abAB]期)"), re.compile(r"(?<=臨床)([一二三])(?=[abAB]?期)")]
+MONTH = re.compile(f"{_PRE}(十[一二])(?=月)")          # 一月～十月口語常指期間，只改十一、十二月
+YEAR = re.compile("(?<![零〇一二三四五六七八九])二[零〇]二[零〇一二三四五六七八九](?=年)")
 
 
 def suggest(text):
@@ -55,4 +60,17 @@ def suggest(text):
         n = to_int(m.group(1))
         if n is not None:
             out.append((m.start(), m.end(), m.group(0), f"{n}%"))
-    return sorted(out)
+    # 連著講的：「四百 五百或是六百單位」→ 前面的也一起改
+    for m in SERIES.finditer(text):
+        for x in re.finditer(_N, m.group(1)):
+            n = to_int(x.group(0))
+            if n is not None and n >= 10:
+                out.append((m.start(1) + x.start(), m.start(1) + x.end(), x.group(0), str(n)))
+    for rx in PHASE:                                  # 二期臨床→2期臨床、第一b期→第1b期
+        out += [(m.start(1), m.end(1), m.group(1), str(D[m.group(1)])) for m in rx.finditer(text)]
+    for m in MONTH.finditer(text):
+        out.append((m.start(1), m.end(1), m.group(1), str(to_int(m.group(1)))))
+    for m in YEAR.finditer(text):                     # 二零二五年→2025年
+        year = "".join(str(D.get(c, 0)) for c in m.group(0))
+        out.append((m.start(), m.end(), m.group(0), year))
+    return sorted(set(out))

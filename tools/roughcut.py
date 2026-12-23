@@ -122,3 +122,46 @@ def analyze(words, voiced=None, frame=0.05):
     if voiced is not None:
         cuts += find_voiced_gaps(words, voiced, frame)
     return merge(cuts)
+
+
+# ---------- 投廣風險 ----------
+# 要投放廣告的版本才用。只是編輯審核的提示，不是法律認定；類型對照 docs/SOP_校對規則.md。
+# (類型, 風險, 比對式)。「高」預設勾選要剪，「中」只列出不勾。
+AD_RULES = [
+    ("療效承諾", "高", r"治癒|根治|非常有效|積極治療"),
+    ("優勢宣稱", "高", r"起效快|快速起效|很快就?起效|時效長|長效|安全性(也|比較|也比較)?高"),
+    ("消費情境推銷", "高", r"用我們的產品|參加婚禮"),
+    ("療效暗示", "中", r"恢復正常|回到正常|化毒為藥"),
+    ("數據外推或省錢承諾", "中", r"維持了?(一|1)年|省(了|下)?很多(的)?(時間和)?費用|節省.{0,4}費用"),
+    ("與競品比較", "中", r"抗藥性|一般的產品|其他的?產品"),
+    ("最高級或絕對化", "中", r"(全世界|全球)首創|全球前[0-9一二三四五六七八九十兩]+|完全沒有|保證"),
+    ("驚悚字眼", "中", r"死亡|喪生|死了"),
+]
+
+
+def ad_risk(subs, gap=1.5):
+    """subs：[{s,e,t}]。回傳建議剪掉的片段；相鄰的風險字幕併成一段。"""
+    hit = {}                                                  # 字幕索引 -> {(類型, 風險)}
+    texts = [re.sub(r"\s+", "", u.get("t") or "") for u in subs]
+    for kind, level, pat in AD_RULES:
+        for i, t in enumerate(texts):
+            for m in re.finditer(pat, t):
+                hit.setdefault(i, set()).add((kind, level))
+            if i + 1 < len(texts) and subs[i + 1]["s"] - subs[i]["e"] < gap:   # 字眼被切成兩條
+                if any(m.start() < len(t) < m.end() for m in re.finditer(pat, t + texts[i + 1])):
+                    for k in (i, i + 1):
+                        hit.setdefault(k, set()).add((kind, level))
+    out = []
+    for i in sorted(hit):
+        u, high = subs[i], any(lv == "高" for _, lv in hit[i])
+        p = out[-1] if out else None
+        if p and u["s"] - p["e"] < gap and p["on"] == high:
+            p["e"] = max(p["e"], u["e"])
+            p["text"] += " " + (u.get("t") or "")
+            p["kinds"] |= {k for k, _ in hit[i]}
+        else:
+            out.append({"s": u["s"], "e": u["e"], "why": "投廣風險", "on": high, "sure": "高" if high else "中",
+                        "text": u.get("t") or "", "kinds": {k for k, _ in hit[i]}})
+    for c in out:
+        c["note"] = "、".join(sorted(c.pop("kinds")))
+    return out

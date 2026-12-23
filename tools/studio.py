@@ -863,6 +863,9 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json(new_job("cut", do_cut_export(b.get("project"), b["shots"], b["a"], b.get("b"), b.get("offB"),
                                                                 b.get("audio"), b.get("srt") or "", b.get("want") or {},
                                                                 b.get("size", "中"), b.get("margin", 24))))
+            if p == "/api/adrisk":
+                import roughcut
+                return self.send_json({"cuts": roughcut.ad_risk(b.get("subs") or [])})
             if p == "/api/roughcut":
                 model = MODELS.get(b.get("model"), "large-v3-turbo")
                 return self.send_json(new_job("roughcut", do_roughcut(b["id"], b.get("show"), model, b.get("lang") or "zh", tuple(b.get("teachers") or ()))))
