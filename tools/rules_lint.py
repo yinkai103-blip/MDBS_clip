@@ -42,7 +42,13 @@ def main():
     auto = [r for r in ok if r["處理方式"] == "auto"]
     pairs = set()                       # 已經報過的兩條規則，不重複報
     for a in ok:
-        gen = R.samples(a["尋找（Regex）"])
+        try:
+            gen = R.samples(a["尋找（Regex）"])
+        except Exception as e:                 # 單條規則產例句失敗，報行號，其他規則照樣檢查
+            notes.append(f"第 {a['_line']} 行「{a['尋找（Regex）']}」：產生例句時出錯（{type(e).__name__}），請加測句")
+            gen = []
+        if R.TRUNCATED:
+            notes.append(f"第 {a['_line']} 行「{a['尋找（Regex）']}」：例句超過 {R.CAP} 個，只測了前 {R.CAP} 個（覆蓋截斷）")
         if not gen:
             notes.append(f"第 {a['_line']} 行「{a['尋找（Regex）']}」：產不出例句（生成覆蓋不足），只能靠陷阱句和字幕檢查，請加一句會命中的測句")
         for text in gen + [l for l in real if re.search(a["尋找（Regex）"], l)]:

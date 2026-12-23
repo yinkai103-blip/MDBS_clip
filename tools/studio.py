@@ -228,7 +228,7 @@ def check_subs(subs, show, teachers=()):
             try:
                 re.sub(r["尋找（Regex）"], r["取代為"], "")     # 「取代為」寫錯的規則跳過
                 rules.append((re.compile(r["尋找（Regex）"]), r["取代為"], r.get("處理方式") or "confirm", r.get("說明") or "",
-                              f"{(r.get('節目') or '').strip()}｜{(r.get('尋找（Regex）') or '').strip()}"))
+                              f"{(r.get('節目') or '').strip()}｜{(r.get('尋找（Regex）') or '').strip()}｜{(r.get('取代為') or '').strip()}"))
             except (re.error, IndexError):
                 continue
     out = []

@@ -26,7 +26,7 @@ def load(path=None):
 
 def rule_id(r):
     """規則代號：適用範圍＋正則（學習紀錄、計數都用這個）。"""
-    return f"{(r.get('節目') or '').strip()}｜{(r.get('尋找（Regex）') or '').strip()}"
+    return f"{(r.get('節目') or '').strip()}｜{(r.get('尋找（Regex）') or '').strip()}｜{(r.get('取代為') or '').strip()}"
 
 
 def scopes(scope):
@@ -43,6 +43,7 @@ def co_apply(a, b):
 
 
 CAP = 60          # 每條規則最多產生幾個例句（避免組合爆炸）
+TRUNCATED = False
 
 
 def _cat(av):
@@ -80,7 +81,8 @@ def _one(op, av, g, ic):
                 c = chr(v)
                 out += [c, c.upper(), c.lower()] if ic else [c]
             elif o == RANGE:
-                out += [chr(v[0]), chr(v[1])]
+                for c in (chr(v[0]), chr((v[0] + v[1]) // 2), chr(v[1])):
+                    out += [c, c.upper(), c.lower()] if ic else [c]
             elif o == CATEGORY:
                 out += _cat(v)
         return [(x, g) for x in dict.fromkeys(out)] or [("a", g)]
@@ -89,26 +91,33 @@ def _one(op, av, g, ic):
     if op == BRANCH:
         out = []
         for b in av[1]:
-            out += [(x, dict(g, **g2)) for x, g2 in _alts(list(b), ic)]
+            out += [(x, {**g, **g2}) for x, g2 in _alts(list(b), ic)]
         return out
     if op == SUBPATTERN:
         gid, sub = av[0], av[-1]
         flags = av[1] if len(av) > 2 else 0
         out = []
         for x, g2 in _alts(list(sub), ic or bool(flags & re.IGNORECASE)):
-            g3 = dict(g, **g2)
+            g3 = {**g, **g2}
             if gid:
                 g3[gid] = x
             out.append((x, g3))
         return out
     if op in (MAX_REPEAT, MIN_REPEAT):
         lo, hi, sub = av
-        n = lo if lo else (1 if hi else 0)
-        return [(x * n, dict(g, **g2)) for x, g2 in _alts(list(sub), ic)]
+        counts = sorted({lo, min(hi, lo + 1)})            # 可省略的（lo=0）會同時產生 0 次和 1 次
+        one = _alts(list(sub), ic)
+        out = []
+        for n in counts:
+            res = [("", g)]
+            for _ in range(n):                            # 每一次重複都可以選不同分支
+                res = [(a + b, {**ga, **gb}) for a, ga in res for b, gb in one][:CAP]
+            out += res
+        return out[:CAP]
     if op == GROUPREF:
         return [(g.get(av, ""), g)]
-    if op == ASSERT:                     # 前後文條件：把要求的字也放進例句
-        return [(x, g) for x, _ in _alts(list(av[1]), ic)]
+    if op == ASSERT:                     # 前後文條件：要求的字可能由後面接著的部分提供，兩種都試
+        return [("", g)] + [(x, g) for x, _ in _alts(list(av[1]), ic)]
     return [("", g)]                     # AT、ASSERT_NOT 等
 
 
@@ -121,7 +130,10 @@ def samples(pattern):
         return []
     ic = bool(rx.flags & re.IGNORECASE)
     out = []
-    for c, _ in _alts(list(tree), ic):
+    global TRUNCATED
+    alts = _alts(list(tree), ic)
+    TRUNCATED = len(alts) >= CAP
+    for c, _ in alts:
         for s in (c, f"今天{c}看看", f"{c}的"):
             if s and rx.search(s):
                 if s not in out:
@@ -152,10 +164,11 @@ def combos(rules):
     auto = [r for r in rules if r["處理方式"] == "auto"]
     shows = [r["節目"] for r in csv.DictReader(open(ROOT / "data/programs.csv", encoding="utf-8-sig"))]
     teachers = sorted({x[3:] for r in auto for x in scopes(r["節目"]) if x.startswith("老師:")})
+    from itertools import combinations
+    picks = [()] + [(t,) for t in teachers] + list(combinations(teachers, 2))   # 不選、選 1 位、任兩位
     out = []
     for sh in shows:
-        for i in range(0, max(len(teachers), 1), 2):
-            t = tuple(teachers[i:i + 2])
+        for t in picks:
             out.append((sh + ("＋" + "、".join(t) if t else ""), [r for r in auto if applies(r["節目"], sh, t)]))
     return out
 

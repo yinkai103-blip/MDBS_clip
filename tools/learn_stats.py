@@ -64,19 +64,22 @@ def main(dirs):
             s["vids"].add(e.get("video") or e.get("name"))
             s["shows"].add(e.get("show") or "")
             s["teachers"].update(e.get("teachers") or [])
-    mode = {f"{r['節目'].strip()}｜{r['尋找（Regex）'].strip()}": r["處理方式"] for r in rules}
-    print(f"## confirm 規則的累計（滿 {AUTO_MIN} 支、沒被略過才能升級 auto）")
+    mode = {f"{r['節目'].strip()}｜{r['尋找（Regex）'].strip()}｜{r['取代為'].strip()}": r["處理方式"] for r in rules}
+    print(f"## confirm 規則的累計（兩項都 ✔ 才能提升級 auto；正則、取代為、範圍任一改動就重新計數）")
     for rid, s in sorted(state.items(), key=lambda x: -len(x[1]["vids"])):
         if mode.get(rid) != "confirm":
             continue
-        ok = len(s["vids"]) >= AUTO_MIN
+        count_ok = len(s["vids"]) >= AUTO_MIN
         scope = rid.split("｜")[0]
-        wide = len(s["shows"]) >= 2 or len(s["teachers"]) >= 2
-        tip = ""
-        if ok and scope == "共通" and not wide:
-            tip = "（都在同一個節目／老師：只能在那個範圍升級，或改範圍）"
-        print(f"- {'✔ 可升級' if ok else '…累計中'}｜{rid}｜{len(s['vids'])}／{AUTO_MIN} 支｜略過 {s['skips']} 次"
-              + (f"，最近略過的句子：{s.get('last_skip')}（請加進陷阱句）" if s["skips"] else "") + tip)
+        if scope == "共通":                     # 共通：要在 2 個以上節目被接受（選到的老師不代表真的是他講的）
+            scope_ok, why = len(s["shows"]) >= 2, f"出現在 {len(s['shows'])} 個節目，共通要 2 個以上"
+        elif scope.startswith("老師:"):
+            scope_ok, why = True, "老師範圍：每次都有選到這位老師"
+        else:
+            scope_ok, why = True, "節目範圍"
+        print(f"- {rid}｜{'✔' if count_ok else '…'} 滿 {AUTO_MIN} 支（{len(s['vids'])}／{AUTO_MIN}）"
+              f"｜{'✔' if scope_ok else '✘'} 範圍已驗證（{why}）｜略過 {s['skips']} 次"
+              + (f"，最近略過的句子：{s.get('last_skip')}（請加進陷阱句）" if s["skips"] else ""))
     print()
     print("## 新來賓（待確認名字）")
     for f in files:
