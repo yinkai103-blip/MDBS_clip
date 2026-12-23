@@ -14,8 +14,13 @@ on:
         description: 只重新打包 Mac 版
         type: boolean
         default: false
+      attempt:
+        description: 第幾次自動重試 Mac 版（自動填，手動按不用改）
+        type: number
+        default: 0
 permissions:
   contents: write
+  actions: write          # Mac 版排不到打包機時，自動重新排一次用
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -79,6 +84,8 @@ jobs:
 
   mac:
     needs: release
+    # GitHub 的 Mac 打包機常排不到（「job was not acquired by Runner」）。排不到不算整次失敗，交給下面 mac_retry 重排
+    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -108,3 +115,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ needs.release.outputs.tag }}" dist/${{ matrix.dmg }} --clobber
+
+  # Mac 版沒做出來（通常是排不到打包機）：等 20 分鐘再自動重排一次「只打包 Mac 版」，最多重試 3 次
+  mac_retry:
+    needs: [release, mac]
+    if: ${{ always() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 檢查 Mac 版有沒有上傳，沒有就重排
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+          ATTEMPT: ${{ inputs.attempt || 0 }}
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -q '\.dmg$'; then
+            echo "Mac 版已上傳，不用重試"; exit 0
+          fi
+          if [ "$ATTEMPT" -ge 3 ]; then
+            echo "::warning::Mac 版重試 3 次都沒排到打包機，請晚點到 Actions 手動按 Run workflow（勾「只重新打包 Mac 版」）"; exit 0
+          fi
+          echo "Mac 版還沒做出來，20 分鐘後重排（第 $((ATTEMPT + 1)) 次）"
+          sleep 1200
+          gh workflow run release.yml -R "$GITHUB_REPOSITORY" --ref main -f only_mac=true -f attempt=$((ATTEMPT + 1))
