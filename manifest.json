@@ -1,7 +1,7 @@
 {
- "version": "2026.12.23.19",
+ "version": "2026.12.23.20",
  "notes": [
-  "圖示裡的「字」放大"
+  "圖示改用 BMP 格式，讓 Windows 檔案總管正確顯示"
  ],
  "requirements": [
   "faster-whisper",
