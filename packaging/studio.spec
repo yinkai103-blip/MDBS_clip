@@ -19,10 +19,10 @@ a = Analysis([ROOT + "/tools/studio.py"], pathex=[ROOT + "/tools"], binaries=bin
 pyz = PYZ(a.pure)
 mac = sys.platform == "darwin"
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="SubtitleStudio",
-          console=not mac, upx=False)
+          console=not mac, upx=False, icon=ROOT + "/packaging/icon.ico")
 coll = COLLECT(exe, a.binaries, a.datas, upx=False, name="SubtitleStudio")
 if mac:
-    app = BUNDLE(coll, name="字幕工作室.app", bundle_identifier="tw.mdbs.subtitlestudio",
+    app = BUNDLE(coll, name="字幕工作室.app", bundle_identifier="tw.mdbs.subtitlestudio", icon=ROOT + "/packaging/icon.icns",
                  info_plist={"CFBundleDisplayName": "字幕工作室", "CFBundleName": "字幕工作室",
                              "NSHighResolutionCapable": True, "LSMinimumSystemVersion": "12.0",
                              "NSDocumentsFolderUsageDescription": "字幕工作室會在「文件」裡建立「字幕工作室」資料夾，放專有名詞和輸出的檔案。"})

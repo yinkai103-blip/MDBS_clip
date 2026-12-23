@@ -1,7 +1,7 @@
 {
- "version": "2026.12.23.11",
+ "version": "2026.12.23.12",
  "notes": [
-  "修正：有 NVIDIA 顯示卡的電腦 AI 處理失敗（cublas64_12.dll 找不到），現在會自動改用 CPU 辨識"
+  "換上新的程式圖示；安裝畫面重新設計（側邊大圖、右上小圖示、說明文字重寫）"
  ],
  "requirements": [
   "faster-whisper",
