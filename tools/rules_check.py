@@ -1,6 +1,7 @@
 """錯字規則共用工具：產生「會被規則找到的例句」、判斷兩個範圍會不會同時套用、照順序套用規則。"""
 import csv
 import re
+import sys
 try:
     import re._parser as sre_parse          # Python 3.11+
     from re._constants import (LITERAL, NOT_LITERAL, IN, ANY, BRANCH, SUBPATTERN, MAX_REPEAT, MIN_REPEAT,
@@ -12,6 +13,7 @@ except ImportError:                          # 舊版 Python
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
 
 
 def load(path=None):
@@ -40,80 +42,121 @@ def co_apply(a, b):
     return False
 
 
-def _gen(items, groups):
-    out = ""
+CAP = 60          # 每條規則最多產生幾個例句（避免組合爆炸）
+
+
+def _cat(av):
+    return ["6"] if "DIGIT" in str(av) else [" "] if "SPACE" in str(av) else ["a"]
+
+
+def _alts(items, ic):
+    """回傳 [(例句, 群組內容)]：每個分支、每個字元集選項、每種大小寫都各產一個（最多 CAP 個）。"""
+    res = [("", {})]
     for op, av in items:
-        if op == LITERAL:
-            out += chr(av)
-        elif op == IN:
-            lits = [chr(v) for o, v in av if o == LITERAL]
-            rng = [v for o, v in av if o == RANGE]
-            if any(o == NEGATE for o, _ in av):
-                out += "甲"
-            elif lits:
-                out += lits[0]
-            elif rng:
-                out += chr(rng[0][0])
-            else:
-                cat = [v for o, v in av if o == CATEGORY]
-                out += "6" if cat and "DIGIT" in str(cat[0]) else " " if cat and "SPACE" in str(cat[0]) else "a"
-        elif op == ANY:
-            out += "甲"
-        elif op == BRANCH:
-            out += _gen(av[1][0], groups)
-        elif op == SUBPATTERN:
-            g, sub = av[0], av[-1]
-            s = _gen(sub, groups)
-            if g:
-                groups[g] = s
-            out += s
-        elif op in (MAX_REPEAT, MIN_REPEAT):
-            lo, _hi, sub = av
-            out += _gen(sub, groups) * lo
-        elif op == CATEGORY:
-            out += "6" if "DIGIT" in str(av) else " " if "SPACE" in str(av) else "a"
-        elif op == GROUPREF:
-            out += groups.get(av, "")
-        elif op == ASSERT:                   # 前後文條件：把要求的字也放進例句
-            out += _gen(av[1], groups)
-        elif op in (AT, ASSERT_NOT):
-            pass
-        elif op == NOT_LITERAL:
-            out += "甲"
-    return out
+        nxt = []
+        for base, g in res:
+            for piece, g2 in _one(op, av, g, ic):
+                nxt.append((base + piece, g2))
+                if len(nxt) >= CAP:
+                    break
+            if len(nxt) >= CAP:
+                break
+        res = nxt
+    return res
+
+
+def _one(op, av, g, ic):
+    if op == LITERAL:
+        c = chr(av)
+        return [(x, g) for x in dict.fromkeys([c, c.upper(), c.lower()] if ic else [c])]
+    if op == NOT_LITERAL or op == ANY:
+        return [("甲", g)]
+    if op == IN:
+        if any(o == NEGATE for o, _ in av):
+            return [("甲", g)]
+        out = []
+        for o, v in av:
+            if o == LITERAL:
+                c = chr(v)
+                out += [c, c.upper(), c.lower()] if ic else [c]
+            elif o == RANGE:
+                out += [chr(v[0]), chr(v[1])]
+            elif o == CATEGORY:
+                out += _cat(v)
+        return [(x, g) for x in dict.fromkeys(out)] or [("a", g)]
+    if op == CATEGORY:
+        return [(x, g) for x in _cat(av)]
+    if op == BRANCH:
+        out = []
+        for b in av[1]:
+            out += [(x, dict(g, **g2)) for x, g2 in _alts(list(b), ic)]
+        return out
+    if op == SUBPATTERN:
+        gid, sub = av[0], av[-1]
+        flags = av[1] if len(av) > 2 else 0
+        out = []
+        for x, g2 in _alts(list(sub), ic or bool(flags & re.IGNORECASE)):
+            g3 = dict(g, **g2)
+            if gid:
+                g3[gid] = x
+            out.append((x, g3))
+        return out
+    if op in (MAX_REPEAT, MIN_REPEAT):
+        lo, hi, sub = av
+        n = lo if lo else (1 if hi else 0)
+        return [(x * n, dict(g, **g2)) for x, g2 in _alts(list(sub), ic)]
+    if op == GROUPREF:
+        return [(g.get(av, ""), g)]
+    if op == ASSERT:                     # 前後文條件：把要求的字也放進例句
+        return [(x, g) for x, _ in _alts(list(av[1]), ic)]
+    return [("", g)]                     # AT、ASSERT_NOT 等
 
 
 def samples(pattern):
-    """產生幾個會被這條正則找到的例句（每個分支各一個），找不到就回傳空清單。"""
+    """產生會被這條正則找到的例句（每個分支、每種大小寫各一個，最多 CAP 個）。產不出來就回傳空清單。"""
     rx = re.compile(pattern)
     try:
         tree = sre_parse.parse(pattern, rx.flags)
     except Exception:
         return []
-    items = list(tree)
-    cands = []
-    if len(items) == 1 and items[0][0] == BRANCH:
-        cands = [_gen(b, {}) for b in items[0][1][1]]
-    else:
-        cands = [_gen(items, {})]
-        for i, (op, av) in enumerate(items):             # 字元集的每個選項也各產一個
-            if op == IN:
-                for o, v in av:
-                    if o == LITERAL:
-                        alt = list(items)
-                        alt[i] = (LITERAL, v)
-                        cands.append(_gen(alt, {}))
-            if op == SUBPATTERN and av[-1] and list(av[-1])[0][0] == BRANCH:
-                for b in list(av[-1])[0][1][1]:
-                    alt = list(items)
-                    alt[i] = (SUBPATTERN, (*av[:-1], b))
-                    cands.append(_gen(alt, {}))
+    ic = bool(rx.flags & re.IGNORECASE)
     out = []
-    for c in dict.fromkeys(cands):
+    for c, _ in _alts(list(tree), ic):
         for s in (c, f"今天{c}看看", f"{c}的"):
-            if rx.search(s) and s not in out:
-                out.append(s)
+            if s and rx.search(s):
+                if s not in out:
+                    out.append(s)
                 break
+    return out
+
+
+def real_lines():
+    """陷阱句（去掉範圍標記和期待結果）＋校對好的字幕的每一行。"""
+    out = []
+    tp = ROOT / "data/corpus/陷阱句.txt"
+    if tp.exists():
+        for l in tp.read_text(encoding="utf-8-sig").splitlines():
+            l = l.strip()
+            if l and not l.startswith("#"):
+                l = re.sub(r"^\[[^\]]+\]\s*", "", l).split("=>")[0].strip()
+                out.append(l)
+    for p in (ROOT / "data/corpus").glob("*.srt"):
+        out += [l.strip() for l in p.read_text(encoding="utf-8-sig").splitlines()
+                if l.strip() and not l.strip().isdigit() and "-->" not in l]
+    return list(dict.fromkeys(out))
+
+
+def combos(rules):
+    """實際會一起套用的規則組合：每個節目各一組（老師專屬規則一起算進去，上限 2 位）。"""
+    from dbsync import applies
+    auto = [r for r in rules if r["處理方式"] == "auto"]
+    shows = [r["節目"] for r in csv.DictReader(open(ROOT / "data/programs.csv", encoding="utf-8-sig"))]
+    teachers = sorted({x[3:] for r in auto for x in scopes(r["節目"]) if x.startswith("老師:")})
+    out = []
+    for sh in shows:
+        for i in range(0, max(len(teachers), 1), 2):
+            t = tuple(teachers[i:i + 2])
+            out.append((sh + ("＋" + "、".join(t) if t else ""), [r for r in auto if applies(r["節目"], sh, t)]))
     return out
 
 

@@ -49,7 +49,14 @@ def main():
             else:
                 pool = rules
             traps += 1
-            check("陷阱句", text, pool)
+            if "=>" in text:                     # 期待結果：照工作室順序套用全部規則
+                src, want = (x.strip() for x in text.split("=>", 1))
+                got = R.apply(pool, src)
+                if got != want:
+                    bad += 1
+                    print(f"⚠ 期待結果｜「{src}」應該變成「{want}」，實際變成「{got}」")
+            else:
+                check("陷阱句", text, pool)
     srts = sorted(CORPUS.glob("*.srt"))
     for srt in srts:
         meta = srt.with_suffix(".json")

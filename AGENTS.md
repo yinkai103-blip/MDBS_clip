@@ -60,7 +60,9 @@
 
 ## 改完要驗證
 ```bash
-python3 -c "import csv,re;[re.compile(r['尋找（Regex）']) for r in csv.DictReader(open('data/asr_fixes.csv',encoding='utf-8-sig'))];print('regex ok')"
+python3 -c "import csv,re;[re.sub(r['尋找（Regex）'],r['取代為'],'') for r in csv.DictReader(open('data/asr_fixes.csv',encoding='utf-8-sig'))];print('regex ok')"
+python3 tools/rules_lint.py      # 衝突、重複、「取代為」群組寫錯
+python3 tools/corpus_test.py     # 陷阱句＋校對好的字幕
 python3 tools/check_subs.py <測試.srt> --show 明燈奇案
 ```
 確認每條新正則不會誤傷正常句子（寫一兩句含正確用語的測試字幕跑過）。

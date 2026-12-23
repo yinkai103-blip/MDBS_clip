@@ -226,9 +226,10 @@ def check_subs(subs, show, teachers=()):
     for r in csv.DictReader(open(DATA / "asr_fixes.csv", encoding="utf-8-sig")):
         if dbsync.applies(r.get("節目"), show, teachers):
             try:
+                re.sub(r["尋找（Regex）"], r["取代為"], "")     # 「取代為」寫錯的規則跳過
                 rules.append((re.compile(r["尋找（Regex）"]), r["取代為"], r.get("處理方式") or "confirm", r.get("說明") or "",
                               f"{(r.get('節目') or '').strip()}｜{(r.get('尋找（Regex）') or '').strip()}"))
-            except re.error:
+            except (re.error, IndexError):
                 continue
     out = []
     for i, u in enumerate(subs):

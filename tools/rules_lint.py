@@ -21,9 +21,15 @@ def main():
     for r in rules:
         try:
             re.compile(r["尋找（Regex）"])
-            ok.append(r)
         except re.error as e:
             errors.append(f"第 {r['_line']} 行：正則寫錯「{r['尋找（Regex）']}」（{e}）")
+            continue
+        try:
+            re.sub(r["尋找（Regex）"], r["取代為"], "")       # 「取代為」裡的 \1、\g<名字> 要對得上正則的群組
+        except (re.error, IndexError) as e:
+            errors.append(f"第 {r['_line']} 行：「取代為」寫錯「{r['取代為']}」（{e}），工作室套用時會出錯")
+            continue
+        ok.append(r)
     seen = {}
     for r in ok:
         k = r["_id"]
@@ -31,10 +37,15 @@ def main():
             same = seen[k]["取代為"] == r["取代為"]
             errors.append(f"第 {seen[k]['_line']}、{r['_line']} 行：同一範圍、同一個正則出現兩次" + ("" if same else f"，取代結果還不同（{seen[k]['取代為']}／{r['取代為']}）"))
         seen.setdefault(k, r)
+    real = R.real_lines()                 # 陷阱句＋校對好的字幕，也拿來當例句
+    combos = R.combos(ok)                 # 實際可能同時選到的「節目＋老師」組合
     auto = [r for r in ok if r["處理方式"] == "auto"]
     pairs = set()                       # 已經報過的兩條規則，不重複報
     for a in ok:
-        for text in R.samples(a["尋找（Regex）"]):
+        gen = R.samples(a["尋找（Regex）"])
+        if not gen:
+            notes.append(f"第 {a['_line']} 行「{a['尋找（Regex）']}」：產不出例句（生成覆蓋不足），只能靠陷阱句和字幕檢查，請加一句會命中的測句")
+        for text in gen + [l for l in real if re.search(a["尋找（Regex）"], l)]:
             ma = re.search(a["尋找（Regex）"], text)
             fa = ma.expand(a["取代為"])
             for b in auto:
@@ -50,11 +61,16 @@ def main():
                             pairs.update({(a["_line"], b["_line"]), (b["_line"], a["_line"])})
                             (errors if a["處理方式"] == "auto" else notes).append(msg + ("" if a["處理方式"] == "auto" else "（前者是 confirm，提示時要留意）"))
             if a["處理方式"] == "auto":
-                pool = [r for r in auto if R.co_apply(a["節目"], r["節目"])]
                 alone = re.sub(a["尋找（Regex）"], a["取代為"], text)
-                stacked = R.apply(pool, text)
-                if stacked != alone:
-                    notes.append(f"第 {a['_line']} 行「{a['尋找（Regex）']}」：只套這條→「{alone}」，全部一起套→「{stacked}」")
+                diff = {}
+                for name, pool in combos:
+                    if a in pool:
+                        stacked = R.apply(pool, text)
+                        if stacked != alone:
+                            diff.setdefault(stacked, []).append(name)
+                for stacked, names in diff.items():
+                    where = "所有節目" if len(names) == len([c for c in combos if a in c[1]]) else "、".join(names)
+                    notes.append(f"第 {a['_line']} 行「{a['尋找（Regex）']}」（{where}）：「{text}」只套這條→「{alone}」，照工作室順序全部套→「{stacked}」")
             rep = fa
             for b in auto:
                 if b is not a and R.co_apply(a["節目"], b["節目"]) and re.search(b["尋找（Regex）"], rep) and re.sub(b["尋找（Regex）"], b["取代為"], rep) != rep:

@@ -67,7 +67,12 @@ def load_rules(show, teachers=()):
     rules = []
     for r in read_csv("asr_fixes.csv"):
         if r["處理方式"] == "auto" and applies(r["節目"], show, teachers):
-            rules.append((re.compile(r["尋找（Regex）"]), r["取代為"]))
+            try:
+                rx = re.compile(r["尋找（Regex）"])
+                rx.sub(r["取代為"], "")             # 「取代為」寫錯的規則跳過，不要讓整支影片失敗
+            except (re.error, IndexError):
+                continue
+            rules.append((rx, r["取代為"]))
     return rules
 
 
