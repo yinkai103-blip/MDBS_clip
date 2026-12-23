@@ -23,11 +23,8 @@ UninstallDisplayIcon={app}\SubtitleStudio.exe
 CloseApplications=yes
 
 [Languages]
-#ifexist "compiler:Languages\ChineseTraditional.isl"
-Name: "zh"; MessagesFile: "compiler:Languages\ChineseTraditional.isl"
-#else
-Name: "en"; MessagesFile: "compiler:Default.isl"
-#endif
+; 繁體中文語言檔來自 Inno Setup 官方原始碼（jrsoftware/issrc），放在 packaging 資料夾
+Name: "zh"; MessagesFile: "ChineseTraditional.isl"
 
 [Dirs]
 Name: "{userdocs}\字幕工作室\專有名詞"; Flags: uninsneveruninstall
