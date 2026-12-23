@@ -24,6 +24,25 @@ def sha(p):
     return h.hexdigest()
 
 
+def merge_csv(local_path, remote_path):
+    """詞庫合併：只加新詞、不蓋掉使用者改過的。失敗就回傳 False（改用整檔替換＋備份）。"""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import dbsync
+        name = local_path.name
+        base_p = local_path.parent / ".上次同步" / name
+        remote = remote_path.read_text(encoding="utf-8-sig")
+        fields, rows, _ = dbsync.merge(name, local_path.read_text(encoding="utf-8-sig"), remote,
+                                       base_p.read_text(encoding="utf-8-sig") if base_p.exists() else None)
+        dbsync.write_rows(local_path, fields, rows)
+        base_p.parent.mkdir(parents=True, exist_ok=True)
+        base_p.write_text(remote, encoding="utf-8")
+        return True
+    except Exception as e:
+        print(f"（詞庫合併失敗，改用新版並備份你的：{e}）")
+        return False
+
+
 def vtuple(v):
     return tuple(int(x) for x in re.findall(r"\d+", str(v)))
 
@@ -102,12 +121,15 @@ def update():
             (stage / rel).parent.mkdir(parents=True, exist_ok=True)
             (stage / rel).write_bytes(data)
         backup = ROOT / "備份" / time.strftime("%Y%m%d_%H%M%S")
-        kept = []
+        kept, merged = [], []
         for rel, h in todo:                                   # 再一次換上
             p = ROOT / rel
             if p.exists() and sha(p) != local.get("files", {}).get(rel):
                 (backup / rel).parent.mkdir(parents=True, exist_ok=True)
                 (backup / rel).write_bytes(p.read_bytes())
+                if rel.startswith("data/") and rel.endswith(".csv") and merge_csv(p, stage / rel):
+                    merged.append(rel)                         # 詞庫：合併，不蓋掉你改過的
+                    continue
                 kept.append(rel)
             p.parent.mkdir(parents=True, exist_ok=True)
             os.replace(stage / rel, p)
@@ -115,6 +137,8 @@ def update():
         print(f"已更新到 {remote['version']}，換了 {len(todo)} 個檔案。")
         for n in remote.get("notes", [])[:8]:
             print("  ・" + n)
+        if merged:
+            print(f"詞庫有你自己改過的地方，已把新詞合併進去（{len(merged)} 個檔案），原本的備份在：{backup}")
         if kept:
             print(f"你自己改過的 {len(kept)} 個檔案已備份到：{backup}")
     except Exception as e:

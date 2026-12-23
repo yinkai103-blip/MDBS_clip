@@ -33,12 +33,15 @@ MODELS = {"準確（較慢）": "large-v3-turbo", "快速（較不準）": "smal
 SIZES = {"小": 16, "中": 20, "大": 24}
 
 import auto_subtitle as A  # noqa: E402
+import dbsync  # noqa: E402
+import learn  # noqa: E402
 
 try:
     VERSION = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))["version"]
 except Exception:
     VERSION = ""
 UPDATE = {}            # 安裝版：GitHub 上有新版時，{"version", "url"}
+SYNC = {}              # 詞庫同步結果
 last_ping = [time.time()]
 
 
@@ -51,6 +54,48 @@ def ssl_contexts():
         yield ssl.create_default_context(cafile=certifi.where())
     except Exception:
         pass
+
+
+def sync_data():
+    """從 GitHub 把最新詞庫合併進本機（只加新詞、不蓋掉使用者改過的）。開發用的 git 資料夾不同步。"""
+    global SYNC
+    if (ROOT / ".git").exists() and not os.environ.get("SUBTITLE_DATA_URL"):
+        return
+    try:
+        cfg = json.loads((ROOT / "tools" / "update_config.json").read_text(encoding="utf-8"))
+        err = ""
+        for ctx in ssl_contexts():
+            try:
+                if os.environ.get("SUBTITLE_DATA_URL"):          # 測試用：指定詞庫來源
+                    base = os.environ["SUBTITLE_DATA_URL"].rstrip("/") + "/"
+                    def fetch(name, ctx=ctx):
+                        try:
+                            with urllib.request.urlopen(base + urllib.parse.quote(name), timeout=8, context=ctx) as r:
+                                return r.read().decode("utf-8-sig")
+                        except urllib.error.HTTPError as e:
+                            if e.code == 404:
+                                return None
+                            raise
+                else:
+                    fetch = dbsync.github_fetcher(cfg.get("repo") or "", cfg.get("branch") or "main", ssl_ctx=ctx)
+                fetch("programs.csv")
+                break
+            except Exception as e:
+                err = str(e)
+                if "CERTIFICATE" not in err.upper():
+                    raise
+        report = dbsync.sync_dir(DATA, fetch)
+        SYNC = dbsync.save_status(DATA, report)
+        n = sum(v["added"] + v["updated"] for v in report.values())
+        print(f"詞庫已同步：新增或更新 {n} 列" if n else "詞庫已是最新")
+    except Exception as e:
+        old = {}
+        try:
+            old = json.loads((DATA / ".同步狀態.json").read_text(encoding="utf-8"))
+        except Exception:
+            pass
+        SYNC = {"when": old.get("when", ""), "report": {}, "error": f"{type(e).__name__}: {e}"[:200]}
+        print(f"（詞庫沒辦法同步，先用本機的：{type(e).__name__}）")
 
 
 def check_update():
@@ -126,12 +171,12 @@ def new_job(kind, fn):
     return job
 
 
-def do_transcribe(vid, show, model, lang):
+def do_transcribe(vid, show, model, lang, teachers=()):
     d, video, _ = video_of(vid)
 
     def fn(report):
         words = []
-        subs = A.transcribe(video, show or None, model, lang, lambda stage, pct, msg: report(pct, msg), words)
+        subs = A.transcribe(video, show or None, model, lang, lambda stage, pct, msg: report(pct, msg), words, teachers)
         A.write_srt(subs, d / "auto.srt")
         (d / "words.json").write_text(json.dumps({"model": model, "words": words}, ensure_ascii=False), encoding="utf-8")
         return {"subs": [{"s": s, "e": e, "t": t} for s, e, t in subs]}
@@ -175,11 +220,11 @@ def do_sync(a, b):
 
 
 # ---------- 錯字檢查 ----------
-def check_subs(subs, show):
+def check_subs(subs, show, teachers=()):
     """逐條比對錯字表（每次重讀，使用者改了專有名詞馬上生效），回傳修改建議。"""
     rules = []
     for r in csv.DictReader(open(DATA / "asr_fixes.csv", encoding="utf-8-sig")):
-        if r.get("節目") in ("共通", show):
+        if dbsync.applies(r.get("節目"), show, teachers):
             try:
                 rules.append((re.compile(r["尋找（Regex）"]), r["取代為"], r.get("處理方式") or "confirm", r.get("說明") or ""))
             except re.error:
@@ -383,7 +428,7 @@ def render_smart(va, vb, off, segs, out, report, rate=48000):
         raise RuntimeError("做智能聲音失敗：" + enc.stderr.read().decode("utf-8", "replace")[-300:])
 
 
-def do_roughcut(vid, show, model, lang):
+def do_roughcut(vid, show, model, lang, teachers=()):
     """AI 智能順剪：用逐字時間找口頭禪、NG 重講、沒辨識到的聲音（只回傳建議）。"""
     import roughcut
     d, video, _ = video_of(vid)
@@ -396,7 +441,7 @@ def do_roughcut(vid, show, model, lang):
             words = [tuple(w) for w in j.get("words") or []] or None
         if words is None:
             words = []
-            A.transcribe(video, show or None, model, lang, lambda stage, pct, msg: report(pct * 0.85, msg), words)
+            A.transcribe(video, show or None, model, lang, lambda stage, pct, msg: report(pct * 0.85, msg), words, teachers)
             cache.write_text(json.dumps({"model": model, "words": words}, ensure_ascii=False), encoding="utf-8")
         report(88, "找出口頭禪和 NG 重講…")
         db, band = frame_feats(pcm_full(video))
@@ -733,9 +778,12 @@ class H(BaseHTTPRequestHandler):
                 return self.send_file(ROOT / "tools" / "subtitle_editor.html")
             if p == "/api/info":
                 shows = [r["節目"] for r in A.read_csv("programs.csv")]
+                teachers = [{"name": r.get("老師", ""), "alias": r.get("別名", ""), "shows": r.get("常上節目", "")}
+                            for r in A.read_csv("teachers.csv") if r.get("老師")]
                 return self.send_json({"mode": "studio", "version": VERSION, "installed": paths.FROZEN,
                                        "dataDir": str(DATA), "outDir": str(OUT), "update": UPDATE or None,
-                                       "shows": shows, "models": list(MODELS), "sizes": list(SIZES)})
+                                       "shows": shows, "teachers": teachers, "sync": SYNC or None,
+                                       "models": list(MODELS), "sizes": list(SIZES)})
             if p == "/api/ping":
                 last_ping[0] = time.time()
                 return self.send_json({"ok": True})
@@ -777,14 +825,22 @@ class H(BaseHTTPRequestHandler):
             b = self.body_json()
             if p == "/api/transcribe":
                 model = MODELS.get(b.get("model"), "large-v3-turbo")
-                job = new_job("transcribe", do_transcribe(b["id"], b.get("show"), model, b.get("lang") or "zh"))
+                job = new_job("transcribe", do_transcribe(b["id"], b.get("show"), model, b.get("lang") or "zh", tuple(b.get("teachers") or ())))
                 return self.send_json(job)
             if p == "/api/export":
                 targets = b.get("targets") or [{"id": b["id"], "srt": b["srt"], "video": bool(b.get("video"))}]
                 job = new_job("export", do_export(targets, b.get("size", "中"), b.get("margin", 24), b.get("project")))
                 return self.send_json(job)
             if p == "/api/check":
-                return self.send_json({"items": check_subs(b.get("subs") or [], b.get("show") or "")})
+                return self.send_json({"items": check_subs(b.get("subs") or [], b.get("show") or "", tuple(b.get("teachers") or ()))})
+            if p == "/api/learn":
+                n = learn.save_video(paths.LEARN, b.get("id") or "", b.get("name") or "", b.get("show") or "",
+                                     b.get("teachers") or [], b.get("src") or "", b.get("orig") or [], b.get("final") or [],
+                                     srt=b.get("srt") or "")
+                return self.send_json({"n": n})
+            if p == "/api/learn-event":
+                learn.add_event(paths.LEARN, {k: b.get(k) for k in ("kind", "found", "fix", "rule", "show", "teachers", "name", "near")})
+                return self.send_json({"ok": True})
             if p == "/api/save-srt":
                 out = do_save_srt(b["id"], b["srt"], b.get("label") or "", b.get("project"))
                 return self.send_json({"ok": True, "path": str(out), "folder": str(out.parent)})
@@ -794,7 +850,7 @@ class H(BaseHTTPRequestHandler):
                                                                 b.get("size", "中"), b.get("margin", 24))))
             if p == "/api/roughcut":
                 model = MODELS.get(b.get("model"), "large-v3-turbo")
-                return self.send_json(new_job("roughcut", do_roughcut(b["id"], b.get("show"), model, b.get("lang") or "zh")))
+                return self.send_json(new_job("roughcut", do_roughcut(b["id"], b.get("show"), model, b.get("lang") or "zh", tuple(b.get("teachers") or ()))))
             if p == "/api/smart":
                 return self.send_json(new_job("smart", do_smart(b["a"], b["b"], b.get("off", 0))))
             if p == "/api/sync":
@@ -816,7 +872,7 @@ class H(BaseHTTPRequestHandler):
 
 def selftest():
     """打包後的自我檢查（GitHub 打包時會跑）：套件、ffmpeg、繁體轉換、VAD 模型都在。"""
-    import faster_whisper, opencc, roughcut  # noqa: F401
+    import faster_whisper, opencc, roughcut, learn, dbsync  # noqa: F401
     exe = ffmpeg()
     r = subprocess.run([exe, "-hide_banner", "-version"], capture_output=True, text=True)
     assert r.returncode == 0, "ffmpeg 不能執行"
@@ -874,6 +930,7 @@ def main():
         sys.exit("找不到可用的連接埠")
     url = f"http://127.0.0.1:{port}/"
     print(f"字幕工作室已啟動：{url}\n使用期間請不要關閉這個視窗。要結束時直接關掉視窗即可。")
+    threading.Thread(target=sync_data, daemon=True).start()
     if paths.FROZEN:
         print(f"專有名詞：{DATA}\n輸出：{OUT}")
         threading.Thread(target=check_update, daemon=True).start()

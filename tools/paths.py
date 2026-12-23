@@ -47,6 +47,7 @@ if FROZEN or os.environ.get("SUBTITLE_HOME"):
     HOME = Path(os.environ.get("SUBTITLE_HOME") or _documents() / "字幕工作室")
     DATA = HOME / "專有名詞"
     OUT = HOME / "輸出"
+    LEARN = HOME / "學習紀錄"
     CACHE = Path(os.environ["SUBTITLE_HOME"]) / ".cache" if os.environ.get("SUBTITLE_HOME") else _cache()
     WORK = CACHE / "work"
     FONTS = CACHE / "fonts"
@@ -54,6 +55,7 @@ else:
     HOME = APP
     DATA = APP / "data"
     OUT = APP / "輸出"
+    LEARN = APP / "學習紀錄"
     WORK = APP / "work"
     FONTS = APP / "tools" / "fonts"
     CACHE = WORK
@@ -61,7 +63,7 @@ else:
 
 def prepare():
     """建立資料夾；專有名詞資料夾裡缺哪個檔案，就從程式附帶的版本補上（不覆蓋使用者改過的）。"""
-    for d in (DATA, OUT, WORK, FONTS):
+    for d in (DATA, OUT, WORK, FONTS, LEARN):
         d.mkdir(parents=True, exist_ok=True)
     src = APP / "data"
     if src.resolve() != DATA.resolve() and src.is_dir():

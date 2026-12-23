@@ -131,6 +131,13 @@ body.locked #tune .acts,body.locked #tune .tools{display:none}
 #keysBody span:nth-child(odd){text-align:right;white-space:nowrap}
 #help{display:none!important}
 body.novice .adv{display:none!important}
+#tchSel,#tchSug{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#tchSel:empty{display:none}
+.tch{min-height:32px;padding:0 12px;border-radius:99px;font-size:14px;background:var(--p2);border:1px solid var(--line)}
+.tch.on{background:var(--sel);border-color:var(--sel);color:#fff}
+.tch.guest{border-style:dashed}
+#tchSug .lbl{font-size:12px;color:var(--mute);width:100%;margin-top:4px}
+#tchAdd{margin-top:8px;width:100%;min-height:36px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:0 10px;font-size:14px}
 body.noSubs #tune{display:none}
 body.locked #lockNote{display:block}
 body.locked .tl-edit{opacity:.35;pointer-events:none}
@@ -503,6 +510,13 @@ dialog h3{margin:0 0 4px;font-size:19px}
   <label class="field">節目<select id="show"></select></label>
   <label class="field">準確度<select id="model"></select></label>
  </div>
+ <div id="tchBox" style="margin-top:12px">
+  <div class="field" style="flex-direction:row;justify-content:space-between"><span>老師／來賓（最多 2 位，選了會用他們的專屬詞）</span><span id="tchN" class="num"></span></div>
+  <div id="tchSel"></div>
+  <div id="tchSug"></div>
+  <input id="tchAdd" placeholder="名單裡沒有？打名字按 Enter 新增來賓" aria-label="新增來賓">
+ </div>
+ <div id="syncNote" class="msg" style="margin-top:8px"></div>
  <label class="opt" style="margin-top:12px"><input type="checkbox" id="genCut" checked><span><b>同時找口頭禪、NG 重講</b><small>列在「順剪」分頁讓你勾選，不會自動剪掉。</small></span></label>
  <div id="genProg" hidden style="margin-top:14px"><div class="bar"><i id="genBar"></i></div><div id="genMsg" class="msg" style="margin-top:6px"></div></div>
  <div class="row" style="margin-top:16px;justify-content:flex-end"><button id="genClose">關閉</button><button id="gen" class="pri">開始 AI 處理</button></div>
@@ -586,7 +600,7 @@ function setList(hide) {
   if (typeof renderTl === 'function' && subs.length) { renderTl(); tick(true); }
 }
 function store() {
-  const d = { subs, name, sel, media, locked, mediaB, mainCam, view, orig, cuts, cutPrev: $('cutPrev').checked };
+  const d = { subs, name, sel, media, locked, mediaB, mainCam, view, orig, origSrc, tch, cuts, cutPrev: $('cutPrev').checked };
   try { localStorage.setItem(KEY, JSON.stringify(d)); $('saved').textContent = subs.length ? '✓ 已自動儲存' : ''; } catch (e) { $('saved').textContent = '⚠ 沒辦法自動儲存'; }
   if (typeof steps === 'function') steps();
   if (typeof schedCheck === 'function') schedCheck();
@@ -917,7 +931,7 @@ async function load(files) {
     if (/\.srt$/i.test(f.name)) {
       const s = readSrt(await f.text()); if (!s.length) { toast(`${f.name} 讀不到字幕`); continue; }
       if (subs.length && !await ask('載入 SRT 字幕檔', `會用「${f.name}」取代目前的 ${subs.length} 條字幕。改過的地方按 Ctrl+Z 可以換回來。`, '載入並取代')) continue;
-      if (subs.length) push(); subs = s; name = f.name.replace(/\.srt$/i, ''); sel = 0; setOrig(); all(); toast(`載入 ${s.length} 條字幕`);
+      if (subs.length) push(); subs = s; name = f.name.replace(/\.srt$/i, ''); sel = 0; setOrig(); origSrc = 'srt'; all(); toast(`載入 ${s.length} 條字幕`);
     } else if (/^(video|audio)\//.test(f.type) || /\.(mp4|mov|m4v|webm|mkv|mp3|wav|m4a)$/i.test(f.name)) {
       await openVideo(f);
     } else toast(`不認得 ${f.name}，請用 MP4 影片或 SRT 字幕`);
@@ -948,6 +962,59 @@ addEventListener('dragleave', () => { if (--dc <= 0) { dc = 0; $('dropAll').clas
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); dc = 0; $('dropAll').classList.remove('show'); load([...e.dataTransfer.files]); });
 
+/* ---------- 老師／來賓 ---------- */
+let tch = [], origSrc = '';                 // 這支影片選的老師（最多 2 位）；原稿來源 ai／srt
+const PICK = 'csub-pick';
+function teacherList() { return (studio?.teachers || []); }
+function drawTch() {
+  const show = $('show').value, list = teacherList();
+  const reg = list.filter(t => (t.shows || '').split('、').includes(show)), other = list.filter(t => !reg.includes(t));
+  const chip = (n, on, guest) => `<button class="tch${on ? ' on' : ''}${guest ? ' guest' : ''}" data-t="${esc(n)}">${on ? '✓ ' : ''}${esc(n)}${guest ? '（新來賓）' : ''}</button>`;
+  $('tchSel').innerHTML = tch.map(n => chip(n, true, !list.some(t => t.name === n))).join('');
+  $('tchSug').innerHTML = (reg.length ? `<span class="lbl">常上《${esc(show)}》的老師</span>` + reg.filter(t => !tch.includes(t.name)).map(t => chip(t.name)).join('') : '') +
+    `<span class="lbl">${reg.length ? '其他老師' : '老師名單'}</span>` + other.filter(t => !tch.includes(t.name)).map(t => chip(t.name)).join('');
+  $('tchN').textContent = `已選 ${tch.length}／2`;
+}
+function pickT(n) {
+  if (tch.includes(n)) tch = tch.filter(x => x !== n);
+  else { if (tch.length >= 2) { toast('最多選 2 位；先點已選的老師取消一位'); return; } tch.push(n); }
+  drawTch(); savePick(); store(); schedCheck();
+}
+function savePick() { try { localStorage.setItem(PICK, JSON.stringify({ show: $('show').value, tch })); } catch (e) {} }
+function lev(a, b) {                          // 兩個名字差幾個字
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+async function addGuest(raw) {
+  const n = raw.trim(); if (!n) return;
+  const low = n.toLowerCase().replace(/[\s.]/g, '');
+  const hit = teacherList().find(t => [t.name, ...(t.alias || '').split('、')].filter(Boolean).some(x => { const y = x.toLowerCase().replace(/[\s.]/g, ''); return y === low || (Math.min(y.length, low.length) >= 2 && lev(y, low) <= 1) || (low.length >= 2 && (y.includes(low) || low.includes(y))); }));
+  if (hit && hit.name !== n && await ask('是同一位嗎？', `名單裡有「${hit.name}」，你打的「${n}」是同一位嗎？`, `是，選「${hit.name}」`)) { if (!tch.includes(hit.name)) pickT(hit.name); $('tchAdd').value = ''; return; }
+  if (hit && hit.name === n) { if (!tch.includes(n)) pickT(n); $('tchAdd').value = ''; return; }
+  if (tch.length >= 2) { toast('最多選 2 位；先點已選的老師取消一位'); return; }
+  tch.push(n); drawTch(); savePick(); store(); $('tchAdd').value = '';
+  api('/api/learn-event', { kind: 'guest', found: n, show: $('show').value, name }).catch(() => {});
+  toast(`已加入新來賓「${n}」，名字會列進待確認名單，之後整理詞庫時補上`);
+}
+$('tchSel').onclick = $('tchSug').onclick = e => { const b = e.target.closest('[data-t]'); if (b) pickT(b.dataset.t); };
+$('tchAdd').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addGuest(e.target.value); } };
+$('show').addEventListener('change', () => { drawTch(); savePick(); });
+function syncNote() {
+  const sy = studio?.sync; let t = '';
+  if (sy?.error) t = `⚠ 這次沒辦法連上 GitHub 更新詞庫，先用本機的${sy.when ? `（${sy.when} 同步的版本）` : ''}。`;
+  else if (sy?.when) t = `詞庫：${sy.when} 已同步到最新。`;
+  $('syncNote').textContent = t;
+}
+async function sendLearn() {                // 比對原稿和定稿，記下改了哪些字（一支影片只算一次）
+  if (!studio || !media?.id || !orig || !subs.length) return 0;
+  let o; try { o = JSON.parse(orig).map(u => u.t); } catch (e) { return 0; }
+  const r = await api('/api/learn', { id: media.id, name: media.name, show: $('show').value, teachers: tch, src: origSrc, orig: o, final: subs.map(u => u.t), srt: writeSrt() }).catch(() => null);
+  return r?.n || 0;
+}
+function learnEv(kind, c) { if (studio) api('/api/learn-event', { kind, found: c.found, fix: c.fix, rule: c.kind, show: $('show').value, teachers: tch, name: media?.name || name, near: (subs[c.i]?.t || '').slice(0, 30) }).catch(() => {}); }
+
 /* ---------- 產生字幕（本機版） ---------- */
 async function poll(id, bar, msg) {
   for (;;) {
@@ -962,6 +1029,7 @@ function openGen() {
   if (!studio) { toast('網頁版不能產生字幕，請用本機的「字幕工作室」'); return; }
   if (!media?.id) { toast('先開啟影片，才能產生字幕'); pickVideo(); return; }
   $('genWarn').hidden = !subs.length; if (!genBusy) { $('genProg').hidden = true; $('gen').disabled = false; }
+  drawTch(); syncNote();
   $('genDlg').showModal();
 }
 $('genOpen').onclick = openGen; $('genClose').onclick = () => $('genDlg').close();
@@ -970,13 +1038,13 @@ $('gen').onclick = async () => {
   genBusy = true;
   $('gen').disabled = true; $('genProg').hidden = false; $('genMsg').textContent = '開始…'; $('genBar').style.width = '0';
   const mid = mainId(), moff = offOf(mainCam);
-  const job = await api('/api/transcribe', { id: mid, show: $('show').value, model: $('model').value, lang: new URLSearchParams(location.search).get('lang') || 'zh' });
+  const job = await api('/api/transcribe', { id: mid, show: $('show').value, teachers: tch, model: $('model').value, lang: new URLSearchParams(location.search).get('lang') || 'zh' });
   const j = job.id ? await poll(job.id, 'genBar', 'genMsg') : { state: 'error', msg: job.error };
   $('gen').disabled = false; genBusy = false;
   if (j.state !== 'done') { $('genMsg').textContent = j.msg || '失敗'; return; }
   if (!j.result.subs.length) { $('genMsg').textContent = '影片裡沒有聽到說話，所以沒有產生字幕。請確認影片有聲音，或選另一台的聲音再試一次。'; return; }
   if (subs.length) push();
-  subs = j.result.subs.map(u => ({ s: Math.max(0, u.s + moff), e: u.e + moff, t: u.t })).filter(u => u.e > 0); name = media.name.replace(/\.[^.]+$/, ''); sel = 0; setOrig(); all();
+  subs = j.result.subs.map(u => ({ s: Math.max(0, u.s + moff), e: u.e + moff, t: u.t })).filter(u => u.e > 0); name = media.name.replace(/\.[^.]+$/, ''); sel = 0; setOrig(); origSrc = 'ai'; all();
   chkDone = 0; exported = false; chkSkip.clear();
   if (novice && !locked) setLock(true);
   let cutMsg = '';
@@ -1099,7 +1167,7 @@ function schedCheck() { if (!studio) return; clearTimeout(chkT); chkT = setTimeo
 async function runCheck() {
   if (!studio) { chk = []; drawCheck('網頁版不能檢查錯字，請用本機的「字幕工作室」。'); return; }
   const seq = ++chkSeq;
-  const r = await api('/api/check', { subs: subs.map(u => ({ t: u.t })), show: $('show').value }).catch(() => null);
+  const r = await api('/api/check', { subs: subs.map(u => ({ t: u.t })), show: $('show').value, teachers: tch }).catch(() => null);
   if (seq !== chkSeq || !r) return;
   chk = (r.items || []).filter(c => !chkSkip.has(ckKey(c)));
   drawCheck();
@@ -1122,13 +1190,13 @@ function drawCheck(msg) {
 function applyFix(c) { const u = subs[c.i]; if (!u || u.t.slice(c.a, c.b) !== c.found) return false; u.t = u.t.slice(0, c.a) + c.fix + u.t.slice(c.b); return true; }
 $('chkList').onclick = e => {
   const acc = e.target.closest('[data-acc]'), skip = e.target.closest('[data-skip]'), row = e.target.closest('.ck');
-  if (acc) { const c = chk[+acc.dataset.acc]; push(); if (applyFix(c)) { chkDone++; renderList(); store(); toast(`第 ${c.i + 1} 條：${c.found} → ${c.fix || '（刪掉）'}`); } runCheck(); return; }
-  if (skip) { chkSkip.add(ckKey(chk[+skip.dataset.skip])); chk.splice(+skip.dataset.skip, 1); chkDone++; drawCheck(); return; }
+  if (acc) { const c = chk[+acc.dataset.acc]; push(); if (applyFix(c)) { chkDone++; learnEv('accept', c); renderList(); store(); toast(`第 ${c.i + 1} 條：${c.found} → ${c.fix || '（刪掉）'}`); } runCheck(); return; }
+  if (skip) { learnEv('skip', chk[+skip.dataset.skip]); chkSkip.add(ckKey(chk[+skip.dataset.skip])); chk.splice(+skip.dataset.skip, 1); chkDone++; drawCheck(); return; }
   if (row) { const c = chk[+row.dataset.k]; pick(c.i); seek(subs[c.i].s); }
 };
 $('chkAll').onclick = () => {
   const list = chk.filter(c => c.kind === '錯字').sort((x, y) => y.i - x.i || y.a - x.a);   // 從後面改起，位置不會跑掉
-  if (!list.length) return; push(); let n = 0; for (const c of list) if (applyFix(c)) n++; chkDone += n;
+  if (!list.length) return; push(); let n = 0; for (const c of list) if (applyFix(c)) { n++; learnEv('accept', c); } chkDone += n;
   renderList(); store(); toast(`已接受 ${n} 處錯字，按 Ctrl+Z 可以還原`); runCheck();
 };
 $('chkRe').onclick = () => { chkSkip.clear(); runCheck(); };
@@ -1210,7 +1278,7 @@ async function runRoughcut(quiet) {
   if (!quiet) setTab('cut');
   $('cutRun').disabled = true; $('cutProg').hidden = false; $('cutBar').style.width = '0'; $('cutMsg').textContent = '準備中…';
   const moff = offOf(mainCam);
-  const job = await api('/api/roughcut', { id: mainId(), show: $('show').value, model: $('model').value, lang: new URLSearchParams(location.search).get('lang') || 'zh' });
+  const job = await api('/api/roughcut', { id: mainId(), show: $('show').value, teachers: tch, model: $('model').value, lang: new URLSearchParams(location.search).get('lang') || 'zh' });
   const j = job.id ? await poll(job.id, quiet ? 'genBar' : 'cutBar', quiet ? 'genMsg' : 'cutMsg') : { state: 'error', msg: job.error };
   $('cutRun').disabled = false; $('cutProg').hidden = true;
   if (j.state !== 'done') { toast('順剪分析失敗：' + (j.msg || '')); return; }
@@ -1245,7 +1313,8 @@ async function saveSrt() {
   if (!studio || !media?.id) { await saveLocal((name || '字幕') + '_字幕.srt', writeSrt()); return; }
   const r = await api('/api/save-srt', { id: media.id, srt: writeSrt() }).catch(() => ({}));
   if (mediaB) await api('/api/save-srt', { id: mediaB.id, srt: writeSrt(offOf('B')), label: mediaB.name === media.name ? 'B機' : '', project: media.id }).catch(() => {});
-  toast(r.ok ? '已存檔：' + r.path : '存檔失敗，請確認工作室視窗沒有關掉');
+  const n = r.ok ? await sendLearn() : 0;
+  toast(r.ok ? '已存檔：' + r.path + (n ? `（記下 ${n} 處修改，詞庫會越用越準）` : '') : '存檔失敗，請確認工作室視窗沒有關掉');
 }
 
 /* ---------- 確認視窗 ---------- */
@@ -1274,7 +1343,7 @@ async function newProject() {
   if ((hasVid || subs.length) && !await ask('開新專案', '會關掉目前的影片、清掉全部字幕和 B 機設定，回到剛打開的樣子。已經輸出的檔案不受影響。這個動作不能復原。', '全部重來', true)) return;
   if (vid.src.startsWith('blob:')) URL.revokeObjectURL(vid.src);
   vid.pause(); vid.removeAttribute('src'); vid.load(); vid.style.display = 'none'; hasVid = false; clockT = 0; clockOn = false;
-  subs = []; orig = null; cuts = []; name = ''; sel = 0; media = null; mediaB = null; mainCam = 'A'; view = 'A'; hist = []; fut = [];
+  subs = []; orig = null; origSrc = ''; cuts = []; name = ''; sel = 0; media = null; mediaB = null; mainCam = 'A'; view = 'A'; hist = []; fut = [];
   chkDone = 0; exported = false; setLock(false); $('gen').disabled = true; camsUi(); all(); drawCuts(); playBtn(); toast('已開新專案');
 }
 
@@ -1372,7 +1441,7 @@ $('expGo').onclick = async () => {
   const j = job.id ? await poll(job.id, 'expBar', 'expMsg') : { state: 'error', msg: job.error };
   $('expGo').disabled = false;
   if (j.state !== 'done') { $('expMsg').textContent = j.msg; return; }
-  $('expBar').style.width = '100%'; exported = true; steps(); $('expMsg').textContent = '完成！檔案放在：' + j.result.folder;
+  $('expBar').style.width = '100%'; exported = true; steps(); $('expMsg').textContent = '完成！檔案放在：' + j.result.folder; sendLearn();
   const d = $('expDone'); d.innerHTML = ''; d.hidden = false;
   const link = (href, label) => { const a = document.createElement('a'); a.href = href; a.textContent = label; a.style.color = '#c4b5fd'; a.download = ''; d.appendChild(a); };
   const kinds = { srt: '下載字幕檔', video: '下載含字幕影片', clean: '下載沒字幕影片' };
@@ -1395,7 +1464,7 @@ async function exportCut(wantSrt, wantVid, wantClean) {
   const j = job.id ? await poll(job.id, 'expBar', 'expMsg') : { state: 'error', msg: job.error };
   $('expGo').disabled = false;
   if (j.state !== 'done') { $('expMsg').textContent = j.msg; return; }
-  $('expBar').style.width = '100%'; exported = true; steps();
+  $('expBar').style.width = '100%'; exported = true; steps(); sendLearn();
   $('expMsg').textContent = `完成！順剪版長度 ${fmt(j.result.length)}，共 ${j.result.shots} 個鏡頭。檔案放在：${j.result.folder}`;
   const d = $('expDone'); d.innerHTML = ''; d.hidden = false;
   const kinds = { srt: '下載順剪字幕檔', video: '下載順剪含字幕影片', clean: '下載順剪沒字幕影片' };
@@ -1461,9 +1530,12 @@ async function start(d) {
   if (studio) {
     $('show').innerHTML = studio.shows.map(s => `<option>${esc(s)}</option>`).join('');
     $('model').innerHTML = studio.models.map(s => `<option>${esc(s)}</option>`).join('');
+    try { const pk = JSON.parse(localStorage.getItem(PICK) || 'null'); if (pk) { if (studio.shows.includes(pk.show)) $('show').value = pk.show; tch = pk.tch || []; } } catch (e) {}
+    const syncToast = sy => { const n = Object.values(sy?.report || {}).reduce((a, v) => a + v.added + v.updated, 0); if (n) toast(`詞庫已從 GitHub 更新：新增或修改 ${n} 條`); };
+    if (studio.sync) syncToast(studio.sync); else setTimeout(() => api('/api/info').then(j => { studio.sync = j.sync; studio.teachers = j.teachers; syncToast(j.sync); }).catch(() => {}), 6000);
   }
   if (saved?.subs?.length) {
-    subs = saved.subs; name = saved.name || '字幕'; sel = saved.sel || 0; media = saved.media || null; orig = saved.orig || null; cuts = saved.cuts || []; $('cutPrev').checked = saved.cutPrev !== false;
+    subs = saved.subs; name = saved.name || '字幕'; sel = saved.sel || 0; media = saved.media || null; orig = saved.orig || null; origSrc = saved.origSrc || ''; tch = saved.tch || []; cuts = saved.cuts || []; $('cutPrev').checked = saved.cutPrev !== false;
     if (studio && media?.id) {                         // 本機版：影片還在工作室裡就直接接上
       const ok = await fetch('/media/' + media.id, { method: 'HEAD' }).then(r => r.ok).catch(() => false);
       if (ok) { vid.src = '/media/' + media.id; vid.style.display = 'block'; hasVid = true; } else media = null;

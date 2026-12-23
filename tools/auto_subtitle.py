@@ -18,6 +18,7 @@ import argparse, csv, pathlib, re, subprocess, sys, time
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import paths  # noqa: E402
+from dbsync import applies  # noqa: E402
 MAX_CHARS, MIN_SEC, GAP_SPLIT = 15, 0.8, 0.6
 END_PUNCT = "。！？!?；;"
 SOFT_PUNCT = "，,、：:"
@@ -25,30 +26,47 @@ ALL_PUNCT = END_PUNCT + SOFT_PUNCT + "…．.「」『』\"'"
 
 
 def read_csv(name):
-    return list(csv.DictReader(open(paths.DATA / name, encoding="utf-8-sig")))
+    p = paths.DATA / name
+    return list(csv.DictReader(open(p, encoding="utf-8-sig"))) if p.exists() else []
 
 
-def build_prompt(show):
-    """把節目專有名詞與老師名字做成 Whisper 的提示（繁體、有標點，模型會跟著用）。"""
-    terms = []
-    for r in read_csv("programs.csv"):
-        if r["節目"] == show:
-            terms += re.split(r"[、（）()]", r["代表老師／來賓"])
-    for r in read_csv("glossary.csv"):
-        if r["適用節目"] in ("共通", show):
-            terms += re.split(r"[／（）()：]", r["繁體中文慣用語"])
+def teacher_terms(teachers):
+    """老師的名字、別名、專屬用語（給 Whisper 提示用）。"""
+    out = []
+    for r in read_csv("teachers.csv"):
+        if r.get("老師") in teachers:
+            for k in ("老師", "別名", "專屬用語"):
+                out += re.split(r"[、，,／]", r.get(k) or "")
+    return out
+
+
+def build_prompt(show, teachers=()):
+    """把專有名詞與老師名字做成 Whisper 的提示（繁體、有標點，模型會跟著用）。
+    順序：這集的老師 → 老師專屬詞 → 節目詞 → 共通詞（越前面越重要，提示有長度上限）。"""
+    teachers = tuple(t for t in (teachers or ()) if t)
+    terms = teacher_terms(teachers)
+    if not teachers:
+        for r in read_csv("programs.csv"):
+            if r["節目"] == show:
+                terms += re.split(r"[、（）()]", r["代表老師／來賓"])
+    rows = [r for r in read_csv("glossary.csv") if applies(r["適用節目"], show, teachers)]
+    rows.sort(key=lambda r: 0 if "老師:" in r["適用節目"] else 1 if r["適用節目"] != "共通" else 2)
+    for r in rows:
+        terms += re.split(r"[／（）()：]", r["繁體中文慣用語"])
     seen, out = set(), []
     for t in (x.strip() for x in terms):
         if t and t not in seen and not t.startswith("簡稱") and not t.startswith("口語"):
             seen.add(t); out.append(t)
     head = f"歡迎收看財商名人堂《{show}》。" if show else "歡迎收看財商名人堂。"
+    if teachers:
+        head += "今天的老師是" + "、".join(teachers) + "。"
     return (head + "今天會談到：" + "、".join(out))[:400] + "。"
 
 
-def load_rules(show):
+def load_rules(show, teachers=()):
     rules = []
     for r in read_csv("asr_fixes.csv"):
-        if r["處理方式"] == "auto" and r["節目"] in ("共通", show):
+        if r["處理方式"] == "auto" and applies(r["節目"], show, teachers):
             rules.append((re.compile(r["尋找（Regex）"]), r["取代為"]))
     return rules
 
@@ -136,7 +154,7 @@ def write_srt(subs, path):
 _models = {}
 
 
-def transcribe(video, show=None, model_name="large-v3-turbo", lang="zh", progress=None, words_out=None):
+def transcribe(video, show=None, model_name="large-v3-turbo", lang="zh", progress=None, words_out=None, teachers=()):
     """辨識影片，回傳 [[開始秒, 結束秒, 文字], ...]。progress(stage, pct, msg) 會被呼叫回報進度。"""
     progress = progress or (lambda *a: None)
     from faster_whisper import WhisperModel
@@ -152,7 +170,7 @@ def transcribe(video, show=None, model_name="large-v3-turbo", lang="zh", progres
         _models[model_name] = WhisperModel(model_name, device=device,
                                            compute_type="float16" if device == "cuda" else "int8")
     segments, info = _models[model_name].transcribe(
-        str(video), language=lang, initial_prompt=build_prompt(show),
+        str(video), language=lang, initial_prompt=build_prompt(show, teachers),
         word_timestamps=True, vad_filter=True, condition_on_previous_text=False)
     total, t0, words = info.duration or 1, time.time(), []
     for seg in segments:
@@ -164,7 +182,7 @@ def transcribe(video, show=None, model_name="large-v3-turbo", lang="zh", progres
     progress("done", 100, "辨識完成")
     if words_out is not None:                        # 順剪要用的逐字時間（轉成繁體）
         words_out += [(round(s, 3), round(e, 3), conv(t)) for s, e, t in words]
-    return finish(to_lines(words), load_rules(show), conv)
+    return finish(to_lines(words), load_rules(show, teachers), conv)
 
 
 def main():
