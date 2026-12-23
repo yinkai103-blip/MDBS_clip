@@ -105,15 +105,21 @@ def _one(op, av, g, ic):
         return out
     if op in (MAX_REPEAT, MIN_REPEAT):
         lo, hi, sub = av
-        counts = sorted({lo, min(hi, lo + 1)})            # 可省略的（lo=0）會同時產生 0 次和 1 次
+        counts = list(range(lo, min(hi, lo + 6) + 1))      # 最少次數起，連續試到多 6 次（可省略的會有 0 次）
+        if hi < 50 and hi not in counts:
+            counts.append(hi)                               # 有上限的也試最大次數
         one = _alts(list(sub), ic)
         out = []
-        for n in counts:
+        for n in counts:                                    # 先：每個分支各自重複 n 次（每種長度都有代表）
+            out += [(x * n, {**g, **g2}) for x, g2 in one]
+        for n in counts:                                    # 再：每次重複選不同分支的混合組合
+            if n < 2 or len(one) < 2:
+                continue
             res = [("", g)]
-            for _ in range(n):                            # 每一次重複都可以選不同分支
+            for _ in range(n):
                 res = [(a + b, {**ga, **gb}) for a, ga in res for b, gb in one][:CAP]
             out += res
-        return out[:CAP]
+        return list({x: (x, gg) for x, gg in out}.values())[:CAP * 3]
     if op == GROUPREF:
         return [(g.get(av, ""), g)]
     if op == ASSERT:                     # 前後文條件：要求的字可能由後面接著的部分提供，兩種都試
@@ -131,7 +137,9 @@ def samples(pattern):
     ic = bool(rx.flags & re.IGNORECASE)
     out = []
     global TRUNCATED
-    alts = _alts(list(tree), ic)
+    alts = _alts(list(tree), False)                         # 先不變大小寫：每個分支都有代表
+    if ic:
+        alts += _alts(list(tree), True)                     # 再加大小寫變形
     TRUNCATED = len(alts) >= CAP
     for c, _ in alts:
         for s in (c, f"今天{c}看看", f"{c}的"):
@@ -159,18 +167,20 @@ def real_lines():
 
 
 def combos(rules):
-    """實際會一起套用的規則組合：每個節目各一組（老師專屬規則一起算進去，上限 2 位）。"""
+    """實際會一起套用的規則組合：[(名稱, 規則池)]。"""
+    return [(n, p) for n, _, _, p in combos_detail(rules)]
+
+
+def combos_detail(rules):
+    """[(名稱, 節目, 老師們, 規則池)]：每個節目 ×（不選老師、選 1 位、任兩位）。"""
     from dbsync import applies
+    from itertools import combinations
     auto = [r for r in rules if r["處理方式"] == "auto"]
     shows = [r["節目"] for r in csv.DictReader(open(ROOT / "data/programs.csv", encoding="utf-8-sig"))]
     teachers = sorted({x[3:] for r in auto for x in scopes(r["節目"]) if x.startswith("老師:")})
-    from itertools import combinations
-    picks = [()] + [(t,) for t in teachers] + list(combinations(teachers, 2))   # 不選、選 1 位、任兩位
-    out = []
-    for sh in shows:
-        for t in picks:
-            out.append((sh + ("＋" + "、".join(t) if t else ""), [r for r in auto if applies(r["節目"], sh, t)]))
-    return out
+    picks = [()] + [(t,) for t in teachers] + list(combinations(teachers, 2))
+    return [(sh + ("＋" + "、".join(t) if t else ""), sh, t, [r for r in auto if applies(r["節目"], sh, t)])
+            for sh in shows for t in picks]
 
 
 def apply(rules, text):

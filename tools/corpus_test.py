@@ -1,8 +1,14 @@
-"""誤傷測試：拿「陷阱句」和 data/corpus 裡校對好的字幕跑一次 auto 規則，列出會被改動的句子（正常應該是 0）。
+"""誤傷測試（端到端）：照工作室的實際順序，把每個「節目＋老師」組合會套用的 auto 規則整套套用，
+檢查陷阱句和校對好的字幕。
 
 用法：python3 tools/corpus_test.py
-- 陷阱句（data/corpus/陷阱句.txt）：一句都不能被改。開頭寫 [節目] 或 [老師:名字] 只測那個範圍，沒寫就測全部規則。
-- 校對好的字幕：只測該影片的節目＋老師會套用的規則。
+陷阱句（data/corpus/陷阱句.txt）一行一句：
+  原句                          → 每個節目、每種老師組合套用後都要完全不變
+  原句 => 期待結果               → 每個組合套用後都要等於期待結果
+  [節目] 原句                    → 只測這個節目（會跑這個節目的所有老師組合）
+  [節目＋老師:甲＋老師:乙] 原句   → 只測這個節目、選了這些老師的組合
+  [老師:甲] 原句                 → 測所有選了這位老師的組合
+輸出不對時，列出每一步是哪一行規則改了什麼。
 """
 import json
 import re
@@ -21,20 +27,44 @@ def srt_lines(p):
             if l.strip() and not l.strip().isdigit() and "-->" not in l]
 
 
+def trace(pool, text):
+    steps = []
+    for r in pool:
+        new = re.sub(r["尋找（Regex）"], r["取代為"], text)
+        if new != text:
+            steps.append(f"第 {r['_line']} 行「{r['尋找（Regex）']}→{r['取代為']}」（{r['節目']}）：{text} → {new}")
+            text = new
+    return text, steps
+
+
+def parse_scope(tag):
+    show, teachers = "", []
+    for part in (x.strip() for x in tag.split("＋")):
+        if part.startswith("老師:"):
+            teachers.append(part[3:].strip())
+        elif part:
+            show = part
+    return show, teachers
+
+
 def main():
-    rules = [r for r in R.load() if r["處理方式"] == "auto"]
-    combos = R.combos(R.load())
-    bad = 0
+    rules = R.load()
+    auto = [r for r in rules if r["處理方式"] == "auto"]
+    combos = R.combos_detail(rules)          # [(名稱, 節目, 老師們, 規則池)]
+    bad, cases = 0, 0
+    seen = set()
 
-    def check(where, line, pool):
+    def run(where, src, want, pools):
         nonlocal bad
-        for r in pool:
-            new = re.sub(r["尋找（Regex）"], r["取代為"], line)
-            if new != line:
+        for name, pool in pools:
+            got, steps = trace(pool, src)
+            if got != want and (src, got) not in seen:
+                seen.add((src, got))
                 bad += 1
-                print(f"⚠ {where}｜第 {r['_line']} 行規則「{r['尋找（Regex）']}→{r['取代為']}」（{r['節目']}）會把「{line}」改成「{new}」")
+                print(f"⚠ {where}（{name}）｜「{src}」應該是「{want}」，實際變成「{got}」")
+                for s in steps:
+                    print(f"    ・{s}")
 
-    traps = 0
     tp = CORPUS / "陷阱句.txt"
     if tp.exists():
         for line in tp.read_text(encoding="utf-8-sig").splitlines():
@@ -42,44 +72,26 @@ def main():
             if not line or line.startswith("#"):
                 continue
             m = re.match(r"\[([^\]]+)\]\s*(.+)", line)
-            scope, text = (m.group(1), m.group(2)) if m else ("", line)
-            if scope.startswith("老師:"):
-                pool = [r for r in rules if applies(r["節目"], "", (scope[3:],))]
-            elif scope:
-                pool = [r for r in rules if applies(r["節目"], scope)]
-            else:
-                pool = rules
-            traps += 1
-            if "=>" in text:                     # 期待結果：照工作室順序套用全部規則
-                src, want = (x.strip() for x in text.split("=>", 1))
-                got = R.apply(pool, src)
-                if got != want:
-                    bad += 1
-                    print(f"⚠ 期待結果｜「{src}」應該變成「{want}」，實際變成「{got}」")
-            else:
-                check("陷阱句", text, pool)
-                for name, cpool in combos:      # 端到端：照工作室順序套用每個實際組合，整句都不能變
-                    if scope and not any(r in pool for r in cpool):
-                        continue
-                    use = [r for r in cpool if r in pool] if scope else cpool
-                    got = R.apply(use, text)
-                    if got != text and not any(re.sub(r["尋找（Regex）"], r["取代為"], text) != text for r in use):
-                        bad += 1
-                        print(f"⚠ 端到端（{name}）｜「{text}」單條都不改，但照順序全部套用後變成「{got}」")
+            tag, text = (m.group(1), m.group(2)) if m else ("", line)
+            src, want = (x.strip() for x in text.split("=>", 1)) if "=>" in text else (text, text)
+            show, teachers = parse_scope(tag)
+            pools = [(n, p) for n, sh, ts, p in combos
+                     if (not show or sh == show) and all(t in ts for t in teachers)]
+            if teachers and not any(teachers == list(ts) or set(teachers) <= set(ts) for _, _, ts, _ in combos):
+                pools = [(f"{show or '共通'}＋{'、'.join(teachers)}",
+                          [r for r in auto if applies(r["節目"], show, tuple(teachers))])]
+            cases += 1
+            run("陷阱句", src, want, pools)
     srts = sorted(CORPUS.glob("*.srt"))
     for srt in srts:
         meta = srt.with_suffix(".json")
         info = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() else {}
         show = info.get("show") or srt.stem.split("_")[0]
         teachers = tuple(info.get("teachers") or ())
-        pool = [r for r in rules if applies(r["節目"], show, teachers)]
+        pool = [r for r in auto if applies(r["節目"], show, teachers)]
         for line in srt_lines(srt):
-            check(srt.name, line, pool)
-            got = R.apply(pool, line)               # 端到端：照工作室順序全部套用
-            if got != line and not any(re.sub(r["尋找（Regex）"], r["取代為"], line) != line for r in pool):
-                bad += 1
-                print(f"⚠ 端到端｜{srt.name}「{line}」照順序全部套用後變成「{got}」")
-    print(f"誤傷測試：陷阱句 {traps} 句、校對好的字幕 {len(srts)} 支，{bad} 處會被改動"
+            run(srt.name, line, line, [(show + ("＋" + "、".join(teachers) if teachers else ""), pool)])
+    print(f"誤傷測試：陷阱句 {cases} 句、校對好的字幕 {len(srts)} 支，{bad} 處不符"
           + ("（正常）" if not bad else "（請把這些規則改成 confirm，或修正則避開這些句子）"))
     return 1 if bad else 0
 

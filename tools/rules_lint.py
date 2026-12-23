@@ -32,7 +32,7 @@ def main():
         ok.append(r)
     seen = {}
     for r in ok:
-        k = r["_id"]
+        k = (r["節目"].strip(), r["尋找（Regex）"].strip())     # 和同步用的鍵一致：範圍＋正則
         if k in seen:
             same = seen[k]["取代為"] == r["取代為"]
             errors.append(f"第 {seen[k]['_line']}、{r['_line']} 行：同一範圍、同一個正則出現兩次" + ("" if same else f"，取代結果還不同（{seen[k]['取代為']}／{r['取代為']}）"))
