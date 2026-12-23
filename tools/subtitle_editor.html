@@ -995,7 +995,7 @@ async function addGuest(raw) {
   if (hit && hit.name === n) { if (!tch.includes(n)) pickT(n); $('tchAdd').value = ''; return; }
   if (tch.length >= 2) { toast('最多選 2 位；先點已選的老師取消一位'); return; }
   tch.push(n); drawTch(); savePick(); store(); $('tchAdd').value = '';
-  api('/api/learn-event', { kind: 'guest', found: n, show: $('show').value, name }).catch(() => {});
+  api('/api/learn-event', { kind: 'guest', found: n, show: $('show').value, video: media?.id || '', name }).catch(() => {});
   toast(`已加入新來賓「${n}」，名字會列進待確認名單，之後整理詞庫時補上`);
 }
 $('tchSel').onclick = $('tchSug').onclick = e => { const b = e.target.closest('[data-t]'); if (b) pickT(b.dataset.t); };
@@ -1013,7 +1013,9 @@ async function sendLearn() {                // 比對原稿和定稿，記下改
   const r = await api('/api/learn', { id: media.id, name: media.name, show: $('show').value, teachers: tch, src: origSrc, orig: o, final: subs.map(u => u.t), srt: writeSrt() }).catch(() => null);
   return r?.n || 0;
 }
-function learnEv(kind, c) { if (studio) api('/api/learn-event', { kind, found: c.found, fix: c.fix, rule: c.kind, show: $('show').value, teachers: tch, name: media?.name || name, near: (subs[c.i]?.t || '').slice(0, 30) }).catch(() => {}); }
+function learnEv(kind, c) {                  // 接受／略過：記下是哪一條規則、哪一支影片（照規則、照影片計數用）
+  if (studio && c) api('/api/learn-event', { kind, found: c.found, fix: c.fix, rule: c.rule || '', type: c.kind, show: $('show').value, teachers: tch, video: media?.id || '', name: media?.name || name, near: (subs[c.i]?.t || '').slice(0, 30) }).catch(() => {});
+}
 
 /* ---------- 產生字幕（本機版） ---------- */
 async function poll(id, bar, msg) {

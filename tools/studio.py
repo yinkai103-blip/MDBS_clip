@@ -226,19 +226,20 @@ def check_subs(subs, show, teachers=()):
     for r in csv.DictReader(open(DATA / "asr_fixes.csv", encoding="utf-8-sig")):
         if dbsync.applies(r.get("節目"), show, teachers):
             try:
-                rules.append((re.compile(r["尋找（Regex）"]), r["取代為"], r.get("處理方式") or "confirm", r.get("說明") or ""))
+                rules.append((re.compile(r["尋找（Regex）"]), r["取代為"], r.get("處理方式") or "confirm", r.get("說明") or "",
+                              f"{(r.get('節目') or '').strip()}｜{(r.get('尋找（Regex）') or '').strip()}"))
             except re.error:
                 continue
     out = []
     for i, u in enumerate(subs):
         t = u.get("t") or ""
-        for rx, rep, how, note in rules:
+        for rx, rep, how, note, rid in rules:
             for m in rx.finditer(t):
                 fix = m.expand(rep)
                 if fix == m.group(0):
                     continue
                 out.append({"i": i, "a": m.start(), "b": m.end(), "found": m.group(0), "fix": fix,
-                            "kind": "錯字" if how == "auto" else "待確認", "note": note})
+                            "kind": "錯字" if how == "auto" else "待確認", "note": note, "rule": rid})
         m = re.search(r"[，。、；]+$", t)
         if m:
             out.append({"i": i, "a": m.start(), "b": m.end(), "found": m.group(0), "fix": "", "kind": "標點", "note": "字幕句尾不加標點"})
@@ -839,7 +840,7 @@ class H(BaseHTTPRequestHandler):
                                      srt=b.get("srt") or "")
                 return self.send_json({"n": n})
             if p == "/api/learn-event":
-                learn.add_event(paths.LEARN, {k: b.get(k) for k in ("kind", "found", "fix", "rule", "show", "teachers", "name", "near")})
+                learn.add_event(paths.LEARN, {k: b.get(k) for k in ("kind", "found", "fix", "rule", "type", "show", "teachers", "video", "name", "near")})
                 return self.send_json({"ok": True})
             if p == "/api/save-srt":
                 out = do_save_srt(b["id"], b["srt"], b.get("label") or "", b.get("project"))
