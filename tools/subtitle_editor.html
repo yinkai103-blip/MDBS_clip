@@ -30,17 +30,32 @@ select,input[type=text],input[type=search]{min-height:40px;background:var(--p1);
 /* 頂部 */
 header{display:flex;align-items:center;gap:10px 18px;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--p1);flex-wrap:wrap}
 h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.02em}
-#steps{display:flex;gap:4px;margin-right:auto;flex-wrap:wrap}
-#steps li{list-style:none;display:flex;align-items:center;gap:7px;padding:5px 12px 5px 6px;border-radius:99px;color:var(--mute);font-size:14px}
-#steps li b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:600 12px Geist;border:1px solid var(--line)}
-#steps li.now{color:var(--ink);background:var(--p2)}
-#steps li.now b{background:var(--sel);border-color:var(--sel);color:#fff}
-#steps li.ok b{background:var(--p3);color:var(--ink)}
-#steps ol{display:flex;gap:2px;margin:0;padding:0;flex-wrap:wrap}
+#menubar{display:flex;gap:2px}
+.menu{position:relative}
+.mb{min-height:34px;padding:0 12px;background:transparent;border-color:transparent;font-size:14px}
+.mb[aria-expanded=true]{background:var(--p3)}
+.pop{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:50;min-width:270px;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 12px 32px #000b}
+.menu.open .pop{display:flex;flex-direction:column}
+.pop hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
+.mi{min-height:34px;width:100%;justify-content:space-between;background:transparent;border-color:transparent;font-size:14px;padding:0 10px 0 28px;position:relative}
+.mi:hover:not(:disabled),.mi:focus-visible{background:var(--sel);color:#fff}
+.mi kbd{margin-left:24px;opacity:.7;font-size:11px}
+.mi.danger{color:#ff9d9d}
+.mi.danger:hover:not(:disabled){background:#c43c3c;color:#fff}
+.mi.chk[aria-checked=true]::before{content:"✓";position:absolute;left:10px}
+#proj{margin-right:auto;margin-left:8px;display:flex;align-items:center;gap:10px;min-width:0}
+#projName{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:32vw}
+button.ico{padding:0 10px}
+#srcBtns{display:flex;flex-direction:column;gap:10px}
+#srcBtns button{min-height:52px;justify-content:flex-start;font-size:15px}
+#srcBtns small{color:var(--mute);font-size:12px;font-weight:400}
+#srcBtns span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.3}
+#genWarn{color:var(--mark);font-size:13px;margin-top:8px}
+.danger.pri{background:#d94848;border-color:#d94848;color:#fff}
+.danger.pri:hover:not(:disabled){background:#e85a5a}
 #updBar{background:#2a2140;border-bottom:1px solid var(--sel);color:#e4dcff;padding:8px 16px;font-size:13px;display:flex;gap:8px;align-items:center}
 #updBar a{color:#fff;font-weight:600}
 #updBar button{margin-left:auto;padding:2px 8px}
-#dataBtn{padding:6px 10px;font-size:13px}
 #mode{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:2px 9px}
 
 /* 主區 */
@@ -188,17 +203,53 @@ dialog h3{margin:0 0 4px;font-size:19px}
 
 <header>
  <h1>字幕工作室</h1>
- <nav id="steps"><ol>
-  <li id="st1"><b>1</b>選影片</li>
-  <li id="st2"><b>2</b><span id="st2t">產生字幕</span></li>
-  <li id="st3"><b>3</b>邊看邊修</li>
-  <li id="st4"><b>4</b>輸出</li>
- </ol></nav>
- <span id="mode">網頁版</span>
- <button id="dataBtn" hidden title="打開放節目、專有名詞、錯字規則的資料夾，可以自己加詞">專有名詞</button>
- <button id="undo" class="ghost" title="復原 Ctrl+Z"><svg class="i"><use href="#i-undo"/></svg>復原</button>
- <button id="redo" class="ghost" title="重做 Ctrl+Y"><svg class="i"><use href="#i-redo"/></svg>重做</button>
- <button id="openVid"><svg class="i"><use href="#i-film"/></svg>換影片</button>
+ <nav id="menubar" aria-label="選單">
+  <div class="menu"><button class="mb" aria-haspopup="true" aria-expanded="false">檔案</button>
+   <div class="pop" role="menu">
+    <button class="mi" data-act="openVideo" role="menuitem">開啟影片…<kbd>Ctrl O</kbd></button>
+    <button class="mi" data-act="addB" role="menuitem" data-need="b">加入 B 機影片（雙機）…</button>
+    <button class="mi" data-act="importSrt" role="menuitem">匯入 SRT 字幕…<kbd>Ctrl I</kbd></button>
+    <hr>
+    <button class="mi" data-act="export" role="menuitem">輸出…<kbd>Ctrl E</kbd></button>
+    <button class="mi" data-act="outFolder" role="menuitem" data-only="studio">打開「輸出」資料夾</button>
+    <button class="mi" data-act="dataFolder" role="menuitem" data-only="studio">打開「專有名詞」資料夾</button>
+    <hr>
+    <button class="mi danger" data-act="newProject" role="menuitem">開新專案（全部重來）</button>
+   </div></div>
+  <div class="menu"><button class="mb" aria-haspopup="true" aria-expanded="false">字幕</button>
+   <div class="pop" role="menu">
+    <button class="mi" data-act="gen" role="menuitem" data-need="gen">✨ 智能產生字幕…<kbd>Ctrl G</kbd></button>
+    <button class="mi" data-act="importSrt" role="menuitem">載入 SRT 字幕檔…<kbd>Ctrl I</kbd></button>
+    <hr>
+    <button class="mi" data-act="revert" role="menuitem" data-need="orig">回到初始字幕（剛產生／載入時）</button>
+    <button class="mi danger" data-act="clear" role="menuitem" data-need="subs">清除全部字幕</button>
+   </div></div>
+  <div class="menu"><button class="mb" aria-haspopup="true" aria-expanded="false">編輯</button>
+   <div class="pop" role="menu">
+    <button class="mi" data-act="undo" role="menuitem" data-need="undo">復原<kbd>Ctrl Z</kbd></button>
+    <button class="mi" data-act="redo" role="menuitem" data-need="redo">重做<kbd>Ctrl Y</kbd></button>
+    <hr>
+    <button class="mi" data-act="setS" role="menuitem" data-need="edit">左切：開頭切在現在<kbd>A</kbd></button>
+    <button class="mi" data-act="setE" role="menuitem" data-need="edit">右切：結尾切在現在<kbd>S</kbd></button>
+    <button class="mi" data-act="fill" role="menuitem" data-need="edit">往右補滿<kbd>D</kbd></button>
+    <hr>
+    <button class="mi" data-act="add" role="menuitem">後面加一條</button>
+    <button class="mi" data-act="merge" role="menuitem" data-need="edit">與下一條合併</button>
+    <button class="mi" data-act="del" role="menuitem" data-need="edit">刪除這條<kbd>Del</kbd></button>
+    <button class="mi" data-act="mark" role="menuitem" data-need="subs">標記／取消標記<kbd>M</kbd></button>
+    <hr>
+    <button class="mi chk" data-act="lock" role="menuitemcheckbox">只改字（鎖定時間）</button>
+   </div></div>
+  <div class="menu"><button class="mb" aria-haspopup="true" aria-expanded="false">檢視</button>
+   <div class="pop" role="menu">
+    <button class="mi chk" data-act="viewList" role="menuitemcheckbox">字幕列表<kbd>L</kbd></button>
+    <button class="mi chk" data-act="viewTl" role="menuitemcheckbox">時間軸</button>
+    <button class="mi chk" data-act="viewFollow" role="menuitemcheckbox">播放時跟著捲動</button>
+   </div></div>
+ </nav>
+ <div id="proj"><span id="projName"></span><span id="mode">網頁版</span></div>
+ <button id="undo" class="ghost ico" title="復原（Ctrl+Z）" aria-label="復原"><svg class="i"><use href="#i-undo"/></svg></button>
+ <button id="redo" class="ghost ico" title="重做（Ctrl+Y）" aria-label="重做"><svg class="i"><use href="#i-redo"/></svg></button>
  <button id="exportBtn" class="pri"><svg class="i"><use href="#i-out"/></svg>輸出</button>
  <input type="file" id="file" accept="video/*,audio/*,.srt" multiple hidden>
 </header>
@@ -225,7 +276,6 @@ dialog h3{margin:0 0 4px;font-size:19px}
   </div>
   <div id="cams" hidden>
    <input type="file" id="fileB" accept="video/*" hidden>
-   <div id="camNoB" class="row"><b class="camT">雙機</b><span class="msg">同一場有兩台攝影機？加入 B 機，字幕只要修一次，兩台各自輸出。</span><button id="addB">＋ 加入 B 機影片</button></div>
    <div id="camHasB" class="row" hidden>
     <b class="camT">雙機</b>
     <span class="seg" role="group" aria-label="看哪一台"><span class="lbl">畫面</span><button id="viewA">A 機</button><button id="viewB">B 機</button></span>
@@ -269,17 +319,14 @@ dialog h3{margin:0 0 4px;font-size:19px}
   <div id="list"></div>
   <div id="noSubs">
    <h3>還沒有字幕</h3>
-   <div id="genBox">
-    <p>選好節目，按「開始產生字幕」，電腦會聽影片自動打字幕。專有名詞會照節目詞庫修正。</p>
-    <div class="row" style="margin-top:10px">
-     <label class="field">節目<select id="show"></select></label>
-     <label class="field">準確度<select id="model"></select></label>
-    </div>
-    <div class="row" style="margin-top:12px"><button id="gen" class="pri">開始產生字幕</button></div>
-    <div id="genProg" hidden style="margin-top:12px"><div class="bar"><i id="genBar"></i></div><div id="genMsg" class="msg" style="margin-top:6px"></div></div>
+   <p>選一種方式開始：</p>
+   <div id="srcBtns">
+    <button id="genOpen" class="pri"><span>✨ 智能產生字幕<small>電腦聽影片自動打字幕，專有名詞照節目詞庫修正</small></span></button>
+    <button id="loadSrt"><span>載入 SRT 字幕檔<small>已經有字幕檔的話，直接載入來修</small></span></button>
    </div>
+   <div id="upProg" hidden><div class="bar"><i id="upBar"></i></div><div id="upMsg" class="msg" style="margin-top:6px"></div></div>
    <p id="offTip">這是網頁版，不能自動產生字幕。請用本機的「字幕工作室」產生，或直接載入已有的 SRT 字幕檔。</p>
-   <div class="row"><button id="loadSrt">載入已有的 SRT</button></div>
+   <p class="msg">這些功能之後都在上方「字幕」選單裡。</p>
   </div>
  </section>
 </main>
@@ -320,6 +367,18 @@ dialog h3{margin:0 0 4px;font-size:19px}
  <div class="row" style="margin-top:16px;justify-content:flex-end"><button id="expClose">關閉</button><button id="expGo" class="pri">開始輸出</button></div>
 </dialog>
 <dialog id="dlg"><h3>複製字幕</h3><p class="msg">這裡不能直接下載。按「複製」，貼到記事本後存成 .srt 檔。</p><textarea id="dlgTxt" readonly style="width:100%;height:40vh;font:12px Geist,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px"></textarea><div class="row" style="margin-top:10px;justify-content:flex-end"><button id="dlgClose">關閉</button><button id="dlgCopy" class="pri">複製</button></div></dialog>
+<dialog id="genDlg">
+ <h3>✨ 智能產生字幕</h3>
+ <p class="msg">電腦會聽影片自動打字幕，專有名詞照節目詞庫修正。影片越長，等越久。</p>
+ <div id="genWarn" hidden>會取代目前的字幕。改過的地方不會不見：產生完按 Ctrl+Z 就能換回來。</div>
+ <div class="row" style="margin-top:12px">
+  <label class="field">節目<select id="show"></select></label>
+  <label class="field">準確度<select id="model"></select></label>
+ </div>
+ <div id="genProg" hidden style="margin-top:14px"><div class="bar"><i id="genBar"></i></div><div id="genMsg" class="msg" style="margin-top:6px"></div></div>
+ <div class="row" style="margin-top:16px;justify-content:flex-end"><button id="genClose">關閉</button><button id="gen" class="pri">開始產生字幕</button></div>
+</dialog>
+<dialog id="askDlg"><h3 id="askT"></h3><p id="askM" class="msg"></p><div class="row" style="margin-top:16px;justify-content:flex-end"><button id="askNo">取消</button><button id="askOk" class="pri"></button></div></dialog>
 <div id="toast" role="status"></div>
 <div id="dropAll">放開就會載入</div>
 
@@ -397,7 +456,7 @@ function setList(hide) {
   if (typeof renderTl === 'function' && subs.length) { renderTl(); tick(true); }
 }
 function store() {
-  const d = { subs, name, sel, media, locked, mediaB, mainCam, view };
+  const d = { subs, name, sel, media, locked, mediaB, mainCam, view, orig };
   try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
   window.claude?.hot?.snapshot?.(() => d);
 }
@@ -413,10 +472,10 @@ function warns(i) {
   return w;
 }
 
-/* ---------- 步驟列 ---------- */
+/* ---------- 畫面狀態 ---------- */
 function stepper() {
-  const s = !hasVid && !subs.length ? 1 : !subs.length ? 2 : 3;
-  ['st1', 'st2', 'st3', 'st4'].forEach((id, i) => { $(id).className = i + 1 === s ? 'now' : i + 1 < s ? 'ok' : ''; });
+  $('projName').textContent = name && (hasVid || subs.length) ? name : '';
+  $('genOpen').disabled = !studio;
   $('empty').style.display = hasVid ? 'none' : 'grid';
   $('noSubs').style.display = subs.length ? 'none' : 'flex';
   $('list').style.display = subs.length ? 'block' : 'none';
@@ -669,15 +728,19 @@ function setLock(v) {
 $('lock').onclick = () => { setLock(!locked); toast(locked ? '時間已鎖定，現在只能改字' : '已解除鎖定，可以調整時間'); };
 
 /* ---------- 開檔 ---------- */
-$('openVid').onclick = $('pickVid').onclick = () => { $('file').accept = 'video/*,audio/*,.srt'; $('file').click(); };
-$('loadSrt').onclick = () => { $('file').accept = '.srt'; $('file').click(); };
+const pickVideo = () => { $('file').accept = 'video/*,audio/*,.srt'; $('file').click(); };
+const pickSrt = () => { $('file').accept = '.srt'; $('file').click(); };
+$('pickVid').onclick = pickVideo; $('loadSrt').onclick = pickSrt;
+let orig = null;                         // 剛產生／載入時的字幕，「回到初始字幕」用
+const setOrig = () => { orig = JSON.stringify(subs); };
 $('file').onchange = e => { load([...e.target.files]); e.target.value = ''; };
 async function load(files) {
   files.sort((a, b) => /\.srt$/i.test(a.name) - /\.srt$/i.test(b.name));   // 影片先、字幕後
   for (const f of files) {
     if (/\.srt$/i.test(f.name)) {
       const s = readSrt(await f.text()); if (!s.length) { toast(`${f.name} 讀不到字幕`); continue; }
-      if (subs.length) push(); subs = s; name = f.name.replace(/\.srt$/i, ''); sel = 0; all(); toast(`載入 ${s.length} 條字幕`);
+      if (subs.length && !await ask('載入 SRT 字幕檔', `會用「${f.name}」取代目前的 ${subs.length} 條字幕。改過的地方按 Ctrl+Z 可以換回來。`, '載入並取代')) continue;
+      if (subs.length) push(); subs = s; name = f.name.replace(/\.srt$/i, ''); sel = 0; setOrig(); all(); toast(`載入 ${s.length} 條字幕`);
     } else if (/^(video|audio)\//.test(f.type) || /\.(mp4|mov|m4v|webm|mkv|mp3|wav|m4a)$/i.test(f.name)) {
       await openVideo(f);
     } else toast(`不認得 ${f.name}，請用 MP4 影片或 SRT 字幕`);
@@ -690,16 +753,16 @@ async function openVideo(f) {
   if (!studio) { media = { name: f.name }; stepper(); store(); toast('影片已載入'); return; }
   if (media?.id && media.name === f.name) { stepper(); toast('影片已載入'); return; }
   media = null; mediaB = null; mainCam = 'A'; view = 'A'; camsUi(); stepper();
-  $('genProg').hidden = false; $('gen').disabled = true; $('genMsg').textContent = '把影片放進工作室…'; $('genBar').style.width = '0';
+  $('upProg').hidden = false; $('gen').disabled = true; $('upMsg').textContent = '把影片放進工作室…'; $('upBar').style.width = '0';
   await new Promise(res => {
     const x = new XMLHttpRequest(); x.open('POST', '/api/upload');
     x.setRequestHeader('X-Filename', encodeURIComponent(f.name));
-    x.upload.onprogress = e => { if (e.lengthComputable) { const p = e.loaded / e.total * 100; $('genBar').style.width = p + '%'; $('genMsg').textContent = `把影片放進工作室… ${p.toFixed(0)}%`; } };
+    x.upload.onprogress = e => { if (e.lengthComputable) { const p = e.loaded / e.total * 100; $('upBar').style.width = p + '%'; $('upMsg').textContent = `把影片放進工作室… ${p.toFixed(0)}%`; } };
     x.onload = () => { try { const r = JSON.parse(x.responseText); media = { id: r.id, name: r.name }; } catch (e) { toast('影片放進工作室失敗'); } res(); };
     x.onerror = () => { toast('影片放進工作室失敗，請確認工作室視窗沒有關掉'); res(); };
     x.send(f);
   });
-  $('gen').disabled = !media; $('genProg').hidden = true; store(); stepper(); camsUi();
+  $('gen').disabled = !media; $('upProg').hidden = true; store(); stepper(); camsUi();
   toast(media ? (subs.length ? '影片已載入' : '影片已載入，選好節目就能產生字幕') : '影片可以看，但沒辦法產生字幕或輸出影片');
 }
 let dc = 0;
@@ -717,22 +780,32 @@ async function poll(id, bar, msg) {
     if (j.state !== 'running') return j;
   }
 }
+let genBusy = false;
+function openGen() {
+  if (!studio) { toast('網頁版不能產生字幕，請用本機的「字幕工作室」'); return; }
+  if (!media?.id) { toast('先開啟影片，才能產生字幕'); pickVideo(); return; }
+  $('genWarn').hidden = !subs.length; if (!genBusy) { $('genProg').hidden = true; $('gen').disabled = false; }
+  $('genDlg').showModal();
+}
+$('genOpen').onclick = openGen; $('genClose').onclick = () => $('genDlg').close();
 $('gen').onclick = async () => {
   if (!media?.id) { toast('先選擇影片'); return; }
+  genBusy = true;
   $('gen').disabled = true; $('genProg').hidden = false; $('genMsg').textContent = '開始…'; $('genBar').style.width = '0';
   const mid = mainCam === 'B' && mediaB ? mediaB.id : media.id, moff = offOf(mainCam);
   const job = await api('/api/transcribe', { id: mid, show: $('show').value, model: $('model').value, lang: new URLSearchParams(location.search).get('lang') || 'zh' });
   const j = job.id ? await poll(job.id, 'genBar', 'genMsg') : { state: 'error', msg: job.error };
-  $('gen').disabled = false;
+  $('gen').disabled = false; genBusy = false;
   if (j.state !== 'done') { $('genMsg').textContent = j.msg || '失敗'; return; }
-  subs = j.result.subs.map(u => ({ s: Math.max(0, u.s + moff), e: u.e + moff, t: u.t })).filter(u => u.e > 0); name = media.name.replace(/\.[^.]+$/, ''); sel = 0; hist = []; fut = []; all();
-  $('genProg').hidden = true; toast(`產生了 ${subs.length} 條字幕，開始邊看邊修吧`);
+  if (subs.length) push();
+  subs = j.result.subs.map(u => ({ s: Math.max(0, u.s + moff), e: u.e + moff, t: u.t })).filter(u => u.e > 0); name = media.name.replace(/\.[^.]+$/, ''); sel = 0; setOrig(); all();
+  $('genProg').hidden = true; $('genDlg').close(); toast(`產生了 ${subs.length} 條字幕，開始邊看邊修吧`);
 };
 
 /* ---------- 雙機 ---------- */
 function camsUi() {
-  $('cams').hidden = !(studio && media?.id);
-  $('camNoB').hidden = !!mediaB; $('camHasB').hidden = !mediaB;
+  $('cams').hidden = !(studio && media?.id && mediaB);
+  $('camHasB').hidden = !mediaB;
   if (!mediaB) { $('camInfo').textContent = ''; return; }
   $('viewA').classList.toggle('on', view === 'A'); $('viewB').classList.toggle('on', view === 'B');
   $('mainA').classList.toggle('on', mainCam === 'A'); $('mainB').classList.toggle('on', mainCam === 'B');
@@ -768,9 +841,68 @@ async function syncB() {
   else { mediaB.off = j.result.off; mediaB.ok = j.result.ok; toast(j.result.ok ? 'B 機已自動對齊' : '自動對齊沒把握，請確認後微調'); }
   camsUi(); store(); if (view === 'B') { const t = now(); seek(t); }
 }
-$('dataBtn').onclick = () => { api('/api/open-folder', { which: 'data' }); toast('已打開專有名詞資料夾，改完重新產生字幕就會用到'); };
+/* ---------- 確認視窗 ---------- */
+function ask(title, msg, ok, danger) {
+  return new Promise(res => {
+    $('askT').textContent = title; $('askM').textContent = msg; $('askOk').textContent = ok;
+    $('askOk').classList.toggle('danger', !!danger);
+    const d = $('askDlg'), done = v => { d.onclose = null; d.close(); res(v); };
+    $('askOk').onclick = () => done(true); $('askNo').onclick = () => done(false); d.onclose = () => res(false);
+    d.showModal(); $('askNo').focus();
+  });
+}
+
+/* ---------- 回到初始、清除、開新專案 ---------- */
+async function revert() {
+  if (!orig) { toast('沒有初始字幕可以回去'); return; }
+  if (!await ask('回到初始字幕', '字幕會變回剛產生（或剛載入）時的樣子，之後做的修改都會取消。後悔的話按 Ctrl+Z 可以換回來。', '回到初始字幕')) return;
+  push(); subs = JSON.parse(orig); sel = 0; all(); toast('已回到初始字幕');
+}
+async function clearSubs() {
+  if (!subs.length) return;
+  if (!await ask('清除全部字幕', `會刪掉全部 ${subs.length} 條字幕，影片保留。之後可以重新產生或載入 SRT。按 Ctrl+Z 可以救回。`, '清除', true)) return;
+  push(); subs = []; sel = 0; all(); toast('已清除全部字幕，按 Ctrl+Z 可以救回');
+}
+async function newProject() {
+  if ((hasVid || subs.length) && !await ask('開新專案', '會關掉目前的影片、清掉全部字幕和 B 機設定，回到剛打開的樣子。已經輸出的檔案不受影響。這個動作不能復原。', '全部重來', true)) return;
+  if (vid.src.startsWith('blob:')) URL.revokeObjectURL(vid.src);
+  vid.pause(); vid.removeAttribute('src'); vid.load(); vid.style.display = 'none'; hasVid = false; clockT = 0; clockOn = false;
+  subs = []; orig = null; name = ''; sel = 0; media = null; mediaB = null; mainCam = 'A'; view = 'A'; hist = []; fut = [];
+  setLock(false); $('gen').disabled = true; camsUi(); all(); playBtn(); toast('已開新專案');
+}
+
+/* ---------- 選單 ---------- */
+const ACTS = {
+  openVideo: pickVideo, importSrt: pickSrt, addB: () => $('fileB').click(),
+  export: () => $('exportBtn').click(),
+  outFolder: () => { api('/api/open-folder', {}); toast('已打開「輸出」資料夾'); },
+  dataFolder: () => { api('/api/open-folder', { which: 'data' }); toast('已打開專有名詞資料夾，改完重新產生字幕就會用到'); },
+  newProject, gen: openGen, revert, clear: clearSubs,
+  undo, redo, setS, setE, fill, add: () => $('add').click(), merge: () => $('merge').click(), del: delSel, mark: () => toggleMark(),
+  lock: () => $('lock').click(),
+  viewList: () => setList(!document.body.classList.contains('listHidden')),
+  viewTl: () => setTl(!document.body.classList.contains('tlHidden')),
+  viewFollow: () => { $('follow').checked = !$('follow').checked; },
+};
+function menuState(pop) {
+  const ok = { b: !!(studio && media?.id), gen: !!studio, orig: !!orig && orig !== snap(), subs: !!subs.length, undo: !!hist.length, redo: !!fut.length, edit: !!subs.length && !locked };
+  pop.querySelectorAll('.mi').forEach(b => {
+    if (b.dataset.only) b.hidden = !studio;
+    if (b.dataset.need) b.disabled = !ok[b.dataset.need];
+  });
+  const chk = { lock: locked, viewList: !document.body.classList.contains('listHidden'), viewTl: !document.body.classList.contains('tlHidden'), viewFollow: $('follow').checked };
+  pop.querySelectorAll('.chk').forEach(b => b.setAttribute('aria-checked', String(!!chk[b.dataset.act])));
+}
+function closeMenus() { document.querySelectorAll('.menu.open').forEach(m => { m.classList.remove('open'); m.querySelector('.mb').setAttribute('aria-expanded', 'false'); }); }
+function openMenu(m) { closeMenus(); menuState(m.querySelector('.pop')); m.classList.add('open'); m.querySelector('.mb').setAttribute('aria-expanded', 'true'); }
+document.querySelectorAll('.menu').forEach(m => {
+  const mb = m.querySelector('.mb');
+  mb.onclick = e => { e.stopPropagation(); m.classList.contains('open') ? closeMenus() : openMenu(m); };
+  mb.onmouseenter = () => { if (document.querySelector('.menu.open') && !m.classList.contains('open')) openMenu(m); };
+  m.querySelector('.pop').onclick = e => { const b = e.target.closest('.mi'); if (!b || b.disabled) return; closeMenus(); ACTS[b.dataset.act]?.(); };
+});
+addEventListener('click', e => { if (!e.target.closest('.menu')) closeMenus(); });
 $('updX').onclick = () => $('updBar').hidden = true;
-$('addB').onclick = () => $('fileB').click();
 $('fileB').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || !media?.id) return;
   $('camProg').hidden = false; $('camBar').style.width = '0';
@@ -841,6 +973,8 @@ addEventListener('keydown', e => {
   if (e.target.matches('input,textarea,select')) { if (e.key === 'Escape' || (e.key === 'Enter' && e.target.matches('input'))) e.target.blur(); return; }
   if (document.querySelector('dialog[open]')) return;
   const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (document.querySelector('.menu.open')) { if (k === 'escape') closeMenus(); return; }
+  if (mod && !e.shiftKey && !e.altKey) { const f = { o: pickVideo, i: pickSrt, e: () => $('exportBtn').click(), g: openGen }[k]; if (f) { e.preventDefault(); f(); return; } }
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
   if (mod || e.altKey) return;
@@ -871,21 +1005,19 @@ async function start(d) {
     try { const r = await fetch('/api/info'); if (r.ok) { const j = await r.json(); if (j.mode === 'studio') studio = j; } } catch (e) {}
   }
   $('mode').textContent = studio ? '本機版' + (studio.version ? ' ' + studio.version : '') : '網頁版';
-  $('dataBtn').hidden = !studio;
   if (studio) {
-    $('dataBtn').title = '打開專有名詞資料夾：' + (studio.dataDir || '');
     setInterval(() => fetch('/api/ping').catch(() => {}), 30000); fetch('/api/ping').catch(() => {});
     const showUpd = u => { if (!u) return; $('updVer').textContent = u.version; $('updLink').href = u.url; $('updBar').hidden = false; };
     showUpd(studio.update);
     if (studio.installed && !studio.update) setTimeout(() => api('/api/info').then(j => showUpd(j.update)).catch(() => {}), 15000);
   }
-  $('genBox').hidden = !studio; $('offTip').hidden = !!studio; $('st2t').textContent = studio ? '產生字幕' : '載入字幕';
+  $('offTip').hidden = !!studio;
   if (studio) {
     $('show').innerHTML = studio.shows.map(s => `<option>${esc(s)}</option>`).join('');
     $('model').innerHTML = studio.models.map(s => `<option>${esc(s)}</option>`).join('');
   }
   if (saved?.subs?.length) {
-    subs = saved.subs; name = saved.name || '字幕'; sel = saved.sel || 0; media = saved.media || null;
+    subs = saved.subs; name = saved.name || '字幕'; sel = saved.sel || 0; media = saved.media || null; orig = saved.orig || null;
     if (studio && media?.id) {                         // 本機版：影片還在工作室裡就直接接上
       const ok = await fetch('/media/' + media.id, { method: 'HEAD' }).then(r => r.ok).catch(() => false);
       if (ok) { vid.src = '/media/' + media.id; vid.style.display = 'block'; hasVid = true; } else media = null;

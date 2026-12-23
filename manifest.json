@@ -1,9 +1,9 @@
 {
- "version": "2026.12.22.5",
+ "version": "2026.12.23.1",
  "notes": [
-  "新增桌機安裝版：Windows 安裝檔、Mac 版",
-  "專有名詞和輸出放在「文件/字幕工作室」，可以自己加詞，更新不會蓋掉",
-  "畫面右上角新增「專有名詞」按鈕；有新版時畫面上方會提示"
+  "介面改成剪輯軟體式選單：檔案／字幕／編輯／檢視，功能集中在上方",
+  "新增：重新智能產生字幕、隨時載入 SRT、回到初始字幕、清除全部字幕、開新專案（都會先確認，Ctrl+Z 可換回）",
+  "新增快捷鍵 Ctrl+O 開影片、Ctrl+I 匯入 SRT、Ctrl+E 輸出、Ctrl+G 產生字幕"
  ],
  "requirements": [
   "faster-whisper",
@@ -12,27 +12,28 @@
   "imageio-ffmpeg"
  ],
  "files": {
-  "先看我.txt": "10b335ed242bb0f4ce928ad7d4a4f4a48b8b7d6b500ec6959bc46d6d29a8a49a",
+  "先看我.txt": "66d119378594070219b91b5adac90adb8af411a5c53e8cbc05e264ab112bcea7",
   "tools/auto_subtitle.py": "25602a4bfc95a237bef247d4c1ae0cc149a42b4f9e53a881a2d78d85bde456b7",
   "tools/build_share.py": "7cdac86bdcac3be58cf875bacdad3a6b9cde39d52983b9c6f1f04b57e37f7c1c",
   "tools/check_subs.py": "3c403107c5666f84e112cfccf2a23011e2e333d1738892f94966e92120a7098d",
   "tools/make_manifest.py": "6c685ec55e87ae04cf285f2e5f4bdf5aec6a2a4ec2b8984ef7019fa878341401",
   "tools/paths.py": "779589697467edc3d302557aa32a8b3550b7b6a2b708d8a49145fa98abd23fc1",
-  "tools/studio.py": "d310df1e30fa9bda110aa12302e2d39e0cb2b5c8e98cd3a6133f3e363907546b",
+  "tools/studio.py": "b46033454d0d4f7be2907a84c93fb04ada49843254abfae0d101e12e2a2bd9ed",
   "tools/updater.py": "55d627a73b7b4a588a87b068e74306d42ab7d1646313dae5f4110366fb0b6144",
-  "tools/subtitle_editor.html": "d731a1427e8f9042c20c2461ae2c5afc71cddff0133c2ac08081ad9922669795",
+  "tools/subtitle_editor.html": "8b80ddfeed3e388c16a34e7e1723d034b6185cf120640989efcba9e6539dcd1e",
   "data/asr_fixes.csv": "774f8288b5281883a402c7d416a0fd23e16175f5d7d2d0bbdefd59815184465c",
   "data/glossary.csv": "096969d67da318cf93f06a6fc90c7f3275ad76fbb6ee10b422acebdd7cd86581",
   "data/programs.csv": "3024f4ab609df4d795830093d976db236bc87c5ed1af6dadcf57c9e3db39475d",
   "docs/SOP_校對規則.md": "7aa30406b3ad359ffd950b1839d400abfb9706b2de54b705653f66c1926e318d",
-  "docs/使用說明.md": "593e104da211e56eb6521bb20893cd8f8a26a20738775c57549f00219f06fe58",
-  "docs/img/01_開始.jpg": "738e37d7bd2b8bcbb7473099f1e77bf687f60a3b1b2993ce9dd9b96b4439eb2a",
-  "docs/img/02_選好影片.jpg": "308d9f35cd8566ef7477e477b9f3d839766e51e29d99057539591fdd1cc8f4b9",
-  "docs/img/03_產生字幕中.jpg": "9030838e5cd31d1f23a026e9cb01688dfc1b8b0bd3faf358d1c0dadb02f2c697",
-  "docs/img/04_邊看邊修.jpg": "1616d35567a9b2d6e05f4fb1d18955cb4b71f9aa398c71ecc8206777581ab1ec",
-  "docs/img/05_拖動吸附.jpg": "18626b4102386e58e5f041b32f0124a35ffc09db212b7446bca1a4d6cbf796fd",
-  "docs/img/06_只改字.jpg": "c183650af7fc67ab87967b5021b41f5af3150e274b7b4e79c6085a4ae3042f17",
-  "docs/img/07_輸出.jpg": "eebddc3c83ec1b4f54632ced992f1c5aaddcf1f3b2ec73b724402d6d8dc117e0",
-  "docs/img/08_輸出完成.jpg": "be9e23327ff1566b0d2d0beebdf5ea03e7db28ea645b9faaa0466bb5541b3818"
+  "docs/使用說明.md": "402051064dc9cdf6bd5f58dcb8d6f7eee998329ee4a97b79a1c2060f1e3920a3",
+  "docs/img/01_開始.jpg": "8efcdbcba7eade6dfbfc83012a6e0559811eebd64266cd3cff2f132ac814e1c5",
+  "docs/img/02_選好影片.jpg": "564cc57b097a9ff7e8493c955494ccc585b707704ce072c08072c05c6ed4c41c",
+  "docs/img/03_產生字幕中.jpg": "97e9f09634673bceeed8a1b922bae8c886e64869f50a845d642595a9bbb97ccb",
+  "docs/img/04_邊看邊修.jpg": "d23a48bb5ed57adf8c149bc08babcea4587cb95a8f87e99496d723aa2993df75",
+  "docs/img/05_拖動吸附.jpg": "a724d034d1b210dcb41e6be6c81b2e0258ab9110b78a1a688920e5260ef66911",
+  "docs/img/06_只改字.jpg": "ae57f94e95217018c74f4b0353d4723aa1709f200f5f239725bf9c16e27a7d1c",
+  "docs/img/07_輸出.jpg": "4862a94bacff789ea3c538f44580f567645d7d7ba6e10ad91c299862825caf0a",
+  "docs/img/08_輸出完成.jpg": "85140b24014d144c043cd7067135bea005bc69fe4db60d043cccf1bbb2bd013e",
+  "docs/img/09_選單.jpg": "33b5066c939816d4cfe7e42aac9ac44e9212523022711d0f38c60f782d94255a"
  }
 }
