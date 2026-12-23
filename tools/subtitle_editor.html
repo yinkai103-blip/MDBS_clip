@@ -131,6 +131,7 @@ body.locked #tune .acts,body.locked #tune .tools{display:none}
 #keysBody span:nth-child(odd){text-align:right;white-space:nowrap}
 #help{display:none!important}
 body.novice .adv{display:none!important}
+body.noSubs #tune{display:none}
 body.locked #lockNote{display:block}
 body.locked .tl-edit{opacity:.35;pointer-events:none}
 
@@ -973,6 +974,7 @@ $('gen').onclick = async () => {
   const j = job.id ? await poll(job.id, 'genBar', 'genMsg') : { state: 'error', msg: job.error };
   $('gen').disabled = false; genBusy = false;
   if (j.state !== 'done') { $('genMsg').textContent = j.msg || '失敗'; return; }
+  if (!j.result.subs.length) { $('genMsg').textContent = '影片裡沒有聽到說話，所以沒有產生字幕。請確認影片有聲音，或選另一台的聲音再試一次。'; return; }
   if (subs.length) push();
   subs = j.result.subs.map(u => ({ s: Math.max(0, u.s + moff), e: u.e + moff, t: u.t })).filter(u => u.e > 0); name = media.name.replace(/\.[^.]+$/, ''); sel = 0; setOrig(); all();
   chkDone = 0; exported = false; chkSkip.clear();
