@@ -79,6 +79,8 @@ video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;displa
 #deck{background:var(--p1);border:1px solid var(--line);border-radius:14px;flex:none}
 #transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px 4px}
 #transport .keys,#tune .acts,#del{display:none}
+#vid{cursor:pointer}
+#guide[hidden]{display:none}
 #guide{padding:6px 14px 10px;border-bottom:1px solid var(--line)}
 #keyGuide{display:block;width:100%;max-width:430px;max-height:19vh;margin:0 auto}
 #keyGuide rect{fill:var(--p2);stroke:var(--line);stroke-width:1.5}
@@ -373,7 +375,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
 <main>
  <section id="stage">
   <div id="screen">
-   <video id="vid" playsinline></video><audio id="sAud" preload="auto"></audio>
+   <video id="vid" playsinline title="點一下播放／暫停"></video><audio id="sAud" preload="auto"></audio>
    <div id="cap"></div>
    <div id="empty"><div id="drop">
     <h2>把影片拖到這裡</h2>
@@ -403,6 +405,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
     <button id="fwd" class="key" title="前進 2 秒（→）"><b>2 秒<svg class="i" style="transform:scaleX(-1)"><use href="#i-back"/></svg></b><kbd>→</kbd></button>
    </span>
    <span class="sp"><select id="rate" aria-label="播放速度" title="播放速度"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select>
+   <button id="guideBtn" aria-expanded="true">收起鍵盤圖</button>
    <button id="listToggle" aria-expanded="true" title="收起後只看影片（快捷鍵 L）">收起字幕列表 ▸</button></span>
   </div>
   <div id="guide"><svg id="keyGuide" viewBox="0 0 560 196" role="img" aria-label="鍵盤快捷鍵：空白鍵播放暫停，左右鍵倒退前進 2 秒，上下鍵上一條下一條，A 從這裡開始出現，S 到這裡消失，D 顯示到下一句，Delete 刪除這條"><text class="h" x="4" y="16">調字幕時間</text><text class="h" x="318" y="16">播放與移動</text><g class="k time"><rect x="4" y="26" width="88" height="62" rx="9"/><text class="c" x="48.0" y="53">A</text><text class="t" x="48.0" y="75">從這裡出現</text></g><g class="k time"><rect x="100" y="26" width="88" height="62" rx="9"/><text class="c" x="144.0" y="53">S</text><text class="t" x="144.0" y="75">到這裡消失</text></g><g class="k time"><rect x="196" y="26" width="88" height="62" rx="9"/><text class="c" x="240.0" y="53">D</text><text class="t" x="240.0" y="75">接到下一句</text></g><g class="k "><rect x="396" y="26" width="78" height="62" rx="9"/><text class="c" x="435.0" y="53">↑</text><text class="t" x="435.0" y="75">上一條</text></g><g class="k "><rect x="312" y="96" width="78" height="62" rx="9"/><text class="c" x="351.0" y="123">←</text><text class="t" x="351.0" y="145">倒退 2 秒</text></g><g class="k "><rect x="396" y="96" width="78" height="62" rx="9"/><text class="c" x="435.0" y="123">↓</text><text class="t" x="435.0" y="145">下一條</text></g><g class="k "><rect x="480" y="96" width="78" height="62" rx="9"/><text class="c" x="519.0" y="123">→</text><text class="t" x="519.0" y="145">前進 2 秒</text></g><g class="k play"><rect x="4" y="96" width="184" height="62" rx="9"/><text class="c" x="96.0" y="123">空白鍵</text><text class="t" x="96.0" y="145">播放／暫停</text></g><g class="k "><rect x="196" y="96" width="88" height="62" rx="9"/><text class="c" x="240.0" y="123">Del</text><text class="t" x="240.0" y="145">刪除這條</text></g><text class="n" x="4" y="186">Shift＋← → 移 1 秒　Ctrl＋Z 復原　正在打字時，先按 Esc 再用快捷鍵</text></svg></div>
@@ -437,7 +440,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
   <button id="chkBanner" hidden></button>
   <div id="coach" hidden>
    <b>👋 字幕產生好了，接下來：</b>
-   <ol><li><b>播放影片</b>，看到字幕有錯就<b>點右邊的字幕文字直接改</b>。</li><li>「<b>錯字檢查</b>」分頁的紅色數字是電腦找到的可能錯字，一筆一筆按「接受」或「略過」。</li><li>都檢查好了，按右上角「<b>輸出</b>」。</li></ol>
+   <ol><li>按<b>空白鍵</b>或<b>點影片畫面</b>播放，看到字幕有錯就<b>點右邊的字幕文字直接改</b>。</li><li>「<b>錯字檢查</b>」分頁的紅色數字是電腦找到的可能錯字，一筆一筆按「接受」或「略過」。</li><li>都檢查好了，按右上角「<b>輸出</b>」。</li></ol>
    <div class="row" style="justify-content:flex-end;gap:8px"><button id="coachOk" class="pri">知道了</button></div>
   </div>
   <div id="tabs" role="tablist"><button id="tabList" class="on" role="tab">字幕列表</button><button id="tabChk" role="tab">錯字檢查 <span id="nChk" class="num"></span></button><button id="tabCut" role="tab">順剪 <span id="nCut" class="num"></span></button></div>
@@ -1084,10 +1087,23 @@ $('gen').onclick = async () => {
 };
 
 /* ---------- 雙機 ---------- */
-let camOpen = false;
+let camOpen = false, dualGuide = false;
+function guideUi() {               // 鍵盤圖：平常記住使用者的選擇；雙機時先收起來，避免擠到要捲動
+  if (!mediaB) dualGuide = false;
+  let saved = ''; try { saved = localStorage.getItem('csub-guide'); } catch (e) {}
+  const open = $('cams').hidden ? saved !== '0' : dualGuide;
+  $('guide').hidden = !open; $('guideBtn').textContent = open ? '收起鍵盤圖' : '鍵盤圖 ▸'; $('guideBtn').setAttribute('aria-expanded', String(open));
+}
+$('guideBtn').onclick = () => {
+  const open = $('guide').hidden;
+  if ($('cams').hidden) { try { localStorage.setItem('csub-guide', open ? '1' : '0'); } catch (e) {} } else dualGuide = open;
+  guideUi();
+};
+vid.addEventListener('click', () => toggle());
 $('camAdj').onclick = () => { camOpen = !camOpen; camsUi(); };
 function camsUi() {
   $('cams').hidden = !(studio && media?.id && mediaB);
+  guideUi();
   $('camHasB').hidden = !mediaB || !camOpen; $('camInfo').hidden = !camOpen;
   $('camAdj').textContent = camOpen ? '收起' : '調整…'; $('camAdj').setAttribute('aria-expanded', String(camOpen));
   if (!mediaB) { $('camInfo').textContent = ''; return; }
