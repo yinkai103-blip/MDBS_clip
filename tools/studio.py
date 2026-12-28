@@ -211,6 +211,36 @@ def find_offset(a_path, b_path, rate=4000):
     return lag / rate, conf
 
 
+def audio_quality(x):
+    """整支聲音的乾淨程度：人聲比背景大多少 dB（越大越乾淨）。回傳 (分數, dB, 幾乎沒聲音, 破音)。"""
+    import numpy as np
+    db, band = frame_feats(x)
+    if len(db) == 0:
+        return -99.0, 0.0, True, False
+    loud = float(np.percentile(db, 90))
+    snr = loud - max(float(np.percentile(db, 10)), -70.0)       # 數位全靜音不讓分數虛高
+    voice = float(np.mean(band[db >= loud - 6]))                # 大聲的地方是不是人聲（不是風聲、轟轟聲）
+    clip = bool(np.mean(np.abs(x.astype(np.int32)) >= 32700) > 0.001)
+    dead = loud < -50
+    return snr + 6 * voice - (6 if clip else 0) - (60 if dead else 0), round(snr), dead, clip
+
+
+def pick_audio(va, vb, off, aligned):
+    """挑整支當主要聲音的那一台。對齊有把握時只比兩台都有錄到的那一段。"""
+    xa, xb = pcm_full(va), pcm_full(vb)
+    if aligned:
+        lag = int(round(off * SR_ANA))                          # A 時間 = B 時間 + off
+        ya, yb = xa[max(lag, 0):], xb[max(-lag, 0):]
+        m = min(len(ya), len(yb))
+        if m >= SR_ANA * 10:
+            xa, xb = ya[:m], yb[:m]
+    qa, qb = audio_quality(xa), audio_quality(xb)
+    close = abs(qa[0] - qb[0]) < 3
+    cam = "A" if close or qa[0] >= qb[0] else "B"
+    return {"cam": cam, "close": close, "A": {"snr": qa[1], "dead": qa[2], "clip": qa[3]},
+            "B": {"snr": qb[1], "dead": qb[2], "clip": qb[3]}}
+
+
 def do_sync(a, b):
     _, va, _ = video_of(a)
     _, vb, _ = video_of(b)
@@ -218,7 +248,12 @@ def do_sync(a, b):
     def fn(report):
         report(10, "比對兩台的聲音，找出時間差…")
         off, conf = find_offset(va, vb)
-        return {"off": round(off, 3), "conf": round(conf, 1), "ok": conf >= 8}
+        report(60, "比較哪一台的聲音比較乾淨…")
+        try:
+            pick = pick_audio(va, vb, off, conf >= 8)
+        except RuntimeError:                                    # 某一台沒有聲音軌
+            pick = None
+        return {"off": round(off, 3), "conf": round(conf, 1), "ok": conf >= 8, "pick": pick}
     return fn
 
 
@@ -472,7 +507,7 @@ def video_info(path):
     return int(m[1]), int(m[2]), fps
 
 
-def do_cut_export(project, shots, a, b, off_b, audio, srt, want, size, margin):
+def do_cut_export(project, shots, a, b, off_b, audio, srt, want, size, margin, tag="順剪"):
     """順剪版輸出。shots：[{s, e, cam}]（A 機時間），audio：{id, off}（聲音檔時間 = A 時間 − off）。"""
     import numpy as np
     da, va, name = video_of(a)
@@ -481,7 +516,7 @@ def do_cut_export(project, shots, a, b, off_b, audio, srt, want, size, margin):
     a_off = float((audio or {}).get("off") or 0)
     off_b = float(off_b or 0)
     folder = project_dir(video_of(project or a)[2])
-    stem = safe_name(Path(name).stem) + "_順剪"
+    stem = safe_name(Path(name).stem) + "_" + ("雙機" if tag == "雙機" else "順剪")
 
     def fn(report):
         w, h, fps = video_info(va)
@@ -862,7 +897,7 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/cut-export":
                 return self.send_json(new_job("cut", do_cut_export(b.get("project"), b["shots"], b["a"], b.get("b"), b.get("offB"),
                                                                 b.get("audio"), b.get("srt") or "", b.get("want") or {},
-                                                                b.get("size", "中"), b.get("margin", 24))))
+                                                                b.get("size", "中"), b.get("margin", 24), b.get("tag") or "順剪")))
             if p == "/api/adrisk":
                 import roughcut
                 return self.send_json({"cuts": roughcut.ad_risk(b.get("subs") or [])})

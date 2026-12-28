@@ -105,6 +105,7 @@ body.noSubs #guide{border-bottom:0}
 #cams .seg button{padding:4px 10px;font-size:13px}
 #offTxt{min-width:70px;text-align:center;color:var(--ink)}
 #camInfo:empty{display:none}
+#dualDlg .opt button{margin-left:auto;white-space:nowrap}
 #tune{padding:12px;display:flex;flex-direction:column;gap:10px}
 #tuneHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #tgt{flex:1;display:flex;gap:8px;align-items:baseline;overflow:hidden;white-space:nowrap}
@@ -505,7 +506,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
  <label class="opt"><input type="checkbox" id="oSrt" checked><span><b>字幕檔（SRT）</b><small>可以上傳 YouTube，或給剪輯軟體使用。</small></span></label>
  <label class="opt" id="oVidBox"><input type="checkbox" id="oVid" checked><span><b>含字幕的影片（MP4）</b><small id="oVidTip">把字幕直接燒進畫面，任何播放器都看得到。影片越長，輸出越久。</small></span></label>
  <label class="opt" id="oCleanBox"><input type="checkbox" id="oClean"><span><b>沒字幕的影片（MP4）</b><small>畫面不重新壓縮，很快。雙機或智能聲音時會換上選好的聲音。</small></span></label>
- <label class="opt" id="oCutBox" hidden><input type="checkbox" id="oCut" checked><span><b id="oCutT">輸出順剪版</b><small>照「順剪」清單剪掉勾選的片段，字幕時間會自動對好。不勾就輸出沒剪的原版。</small>
+ <label class="opt" id="oCutBox" hidden><input type="checkbox" id="oCut" checked><span><b id="oCutT">輸出順剪版</b><small id="oCutNote"></small>
   <span id="oFollowBox" hidden style="display:block;margin-top:6px"><label class="field">雙機畫面<select id="oFollow"><option value="clear" selected>跟著說話的人切：聲音清楚的那台（每台拍自己麥克風的人）</option><option value="reverse">跟著說話的人切：反過來（交叉拍攝）</option><option value="A">固定 A 機</option><option value="B">固定 B 機</option></select></label></span></span></label>
  <div id="oCams" hidden>
   <div class="row" style="margin-top:10px;gap:16px"><span class="msg">要輸出哪幾台：</span>
@@ -545,6 +546,14 @@ dialog h3{margin:0 0 4px;font-size:19px}
  <div class="row" style="margin-top:16px;justify-content:flex-end"><button id="genClose">關閉</button><button id="gen" class="pri">開始 AI 處理</button></div>
 </dialog>
 <dialog id="askDlg"><h3 id="askT"></h3><p id="askM" class="msg"></p><div class="row" style="margin-top:16px;justify-content:flex-end"><button id="askNo">取消</button><button id="askOk" class="pri"></button></div></dialog>
+<dialog id="dualDlg"><h3>雙機順剪：先選兩件事</h3><div id="dualBody">
+ <p class="msg" style="margin:10px 0 4px"><b>1. 主要聲音</b>（字幕和成片都用它）</p>
+ <label class="opt"><input type="radio" name="dSound" value="A"><span><b>A 機</b><small id="dSndA"></small></span><button type="button" data-hear="A">▶ 試聽中間 1 分鐘</button></label>
+ <label class="opt"><input type="radio" name="dSound" value="B"><span><b>B 機</b><small id="dSndB"></small></span><button type="button" data-hear="B">▶ 試聽中間 1 分鐘</button></label>
+ <label class="opt"><input type="radio" name="dSound" value="S"><span><b>✨ 智能</b><small>一段一段挑比較乾淨的那台，沒人說話的地方靜音</small></span></label>
+ <label class="field" style="margin-top:12px"><b>2. 畫面怎麼切</b><select id="dFollow"><option value="clear">跟著說話的人切（每台拍自己麥克風的人）</option><option value="reverse">跟著說話的人切：反過來（交叉拍攝）</option><option value="A">固定 A 機</option><option value="B">固定 B 機</option></select></label></div>
+ <div class="row" style="margin-top:16px;justify-content:flex-end"><button id="dualNo">取消</button><button id="dualOk" class="pri">開始</button></div></dialog>
+<audio id="hear" preload="auto"></audio>
 <dialog id="keysDlg"><h3>⌨ 快捷鍵</h3><div id="keysBody"></div><div class="row" style="margin-top:14px;justify-content:flex-end"><button id="keysClose" class="pri">關閉</button></div></dialog>
 <div id="toast" role="status"></div>
 <div id="dropAll">放開就會載入</div>
@@ -1059,6 +1068,7 @@ function openGen() {
 }
 $('genOpen').onclick = openGen; $('genClose').onclick = () => $('genDlg').close();
 $('gen').onclick = async () => {
+  if (mediaB && $('genCut').checked && !await dualGuideAsk()) return;
   if (!media?.id) { toast('先選擇影片'); return; }
   genBusy = true;
   $('gen').disabled = true; $('genProg').hidden = false; $('genMsg').textContent = '開始…'; $('genBar').style.width = '0';
@@ -1109,7 +1119,7 @@ function camsUi() {
   if (!mediaB) { $('camInfo').textContent = ''; return; }
   { const o = mediaB.off, nm = { A: 'A 機', B: 'B 機', S: '✨ 智能' };
     $('camSumTxt').innerHTML = (mediaB.ok === false ? '<span class="bad">⚠ 自動對齊沒把握，請按「調整…」確認</span>' : '<span class="ok">已對齊 ✓</span>') +
-      `　B 機${Math.abs(o) < 0.005 ? '和 A 機同時開始' : o > 0 ? `晚 ${o.toFixed(2)} 秒` : `早 ${(-o).toFixed(2)} 秒`}　聲音：${nm[mainCam]}　畫面：${nm[view]}`; }
+      `　B 機${Math.abs(o) < 0.005 ? '和 A 機同時開始' : o > 0 ? `晚 ${o.toFixed(2)} 秒` : `早 ${(-o).toFixed(2)} 秒`}　聲音：${nm[mainCam]}${mediaB.pick && !mediaB.manual && mainCam === mediaB.pick.cam ? '（自動挑）' : ''}　畫面：${nm[view]}`; }
   $('viewA').classList.toggle('on', view === 'A'); $('viewB').classList.toggle('on', view === 'B');
   $('mainA').classList.toggle('on', mainCam === 'A'); $('mainB').classList.toggle('on', mainCam === 'B'); $('mainS').classList.toggle('on', mainCam === 'S');
   const o = mediaB.off;
@@ -1117,6 +1127,11 @@ function camsUi() {
   $('camInfo').textContent = `A 機：${media.name}　B 機：${mediaB.name}　` +
     (Math.abs(o) < 0.005 ? '兩台同時開始錄。' : o > 0 ? `B 機比 A 機晚 ${o.toFixed(2)} 秒開始錄。` : `B 機比 A 機早 ${(-o).toFixed(2)} 秒開始錄。`) +
     (mediaB.ok === false ? '　⚠ 自動對齊沒把握，請切到 B 機看畫面和字幕對不對，再用 −／＋ 微調。' : '');
+  const pk = mediaB.pick;
+  if (pk) {
+    const one = c => pk[c].dead ? `${c} 機幾乎沒聲音` : `${c} 機 ${pk[c].snr} dB${pk[c].clip ? '（有破音）' : ''}`;
+    $('camInfo').innerHTML += `<br>聲音比較：${pk.close ? '兩台差不多，預設 A 機' : `${pk.cam} 機比較乾淨`}。人聲比背景大：${one('A')}、${one('B')}（數字越大越乾淨）`;
+  }
   const sm = mainCam === 'S' && mediaB.smart;
   if (sm) $('camInfo').innerHTML += `<br>✨ 智能聲音：<span class="lg sA"></span>A 機 ${sm.share.A}%<span class="lg sB"></span>B 機 ${sm.share.B}%<span class="lg sM"></span>靜音 ${sm.share.mute}%　（時間軸最下面的色條，播放時聽到的就是智能聲音）`;
   smartAudio(); renderAud();
@@ -1127,6 +1142,44 @@ function showCam(c, keep = true) {
   vid.src = '/media/' + (c === 'B' ? mediaB.id : media.id);
   if (keep) vid.addEventListener('loadedmetadata', () => { seek(t); if (was) vid.play().catch(() => {}); }, { once: true });
   camsUi(); store();
+}
+/* ---------- 雙機順剪前的引導 ---------- */
+let hearCam = '', hearFrom = 0;       // 試聽：兩台聽同一段，換台時接著同一個時間點
+function hearStop() {
+  $('hear').pause(); hearCam = '';
+  document.querySelectorAll('[data-hear]').forEach(b => b.textContent = '▶ 試聽中間 1 分鐘');
+}
+function hearPlay(c) {
+  const el = $('hear'), was = hearCam, at = was ? el.currentTime + offOf(was) : null;
+  hearStop();
+  if (was === c) return;                                  // 再按一次＝停
+  if (!was) hearFrom = Math.max(0, dur() / 2 - 30);          // 固定聽影片中間那 1 分鐘
+  const t = was ? at : hearFrom;
+  hearCam = c; el.src = '/media/' + (c === 'B' ? mediaB.id : media.id);
+  el.addEventListener('loadedmetadata', () => { el.currentTime = Math.max(0, t - offOf(c)); el.play().catch(() => toast('這個聲音播不出來')); }, { once: true });
+  document.querySelector(`[data-hear="${c}"]`).textContent = '■ 停止';
+}
+$('hear').ontimeupdate = () => { if (hearCam && $('hear').currentTime + offOf(hearCam) >= hearFrom + 60) hearStop(); };
+$('hear').onended = () => hearStop();
+document.querySelectorAll('[data-hear]').forEach(b => b.onclick = e => { e.preventDefault(); hearPlay(b.dataset.hear); });
+async function dualGuideAsk() {       // 回傳 false＝取消
+  const pk = mediaB.pick;
+  for (const c of ['A', 'B']) $('dSnd' + c).textContent = !pk ? '整支都用這一台' : (pk[c].dead ? '這台幾乎沒聲音' : `人聲比背景大 ${pk[c].snr} dB${pk[c].clip ? '，有破音' : ''}`) + (pk.cam === c ? '　← 電腦建議' : '');
+  if (playing()) toggle();
+  document.querySelector(`input[name=dSound][value=${mainCam}]`).checked = true;
+  $('dFollow').value = mediaB.follow || 'clear';
+  $('dualDlg').showModal();
+  const ok = await new Promise(res => {
+    const done = v => { hearStop(); $('dualDlg').close(); res(v); };
+    $('dualOk').onclick = () => done(true); $('dualNo').onclick = () => done(false);
+    $('dualDlg').oncancel = () => { hearStop(); res(false); };
+  });
+  if (!ok) return false;
+  const snd = document.querySelector('input[name=dSound]:checked').value;
+  mediaB.follow = $('dFollow').value;
+  if (snd !== mainCam) { mediaB.manual = true; if (snd === 'S') await smartB(); else { mainCam = snd; } }
+  camsUi(); store();
+  return true;
 }
 /* ---------- 智能聲音 ---------- */
 const sAud = $('sAud');
@@ -1185,7 +1238,11 @@ async function syncB() {
   const j = job.id ? await poll(job.id, 'camBar', 'camMsg') : { state: 'error', msg: job.error };
   $('camProg').hidden = true;
   if (j.state !== 'done') { mediaB.ok = false; toast('自動對齊失敗：' + (j.msg || '') + '，請手動調時間差'); }
-  else { mediaB.off = j.result.off; mediaB.ok = j.result.ok; toast(j.result.ok ? 'B 機已自動對齊' : '自動對齊沒把握，請確認後微調'); }
+  else {
+    mediaB.off = j.result.off; mediaB.ok = j.result.ok; mediaB.pick = j.result.pick;
+    if (mediaB.pick && !mediaB.manual) mainCam = mediaB.pick.cam;          // 自己選過就不蓋掉
+    toast((j.result.ok ? 'B 機已自動對齊' : '自動對齊沒把握，請確認後微調') + (mediaB.pick && !mediaB.manual ? `；聲音自動用 ${mediaB.pick.cam} 機` : ''));
+  }
   smartStale(); camsUi(); store(); if (view === 'B') { const t = now(); seek(t); }
 }
 /* ---------- 錯字檢查 ---------- */
@@ -1312,6 +1369,7 @@ async function runRoughcut(quiet) {
   quiet = quiet === true;
   if (!studio) { toast('網頁版不能做 AI 順剪'); return; }
   if (!media?.id) { toast('先開啟影片'); pickVideo(); return; }
+  if (!quiet && mediaB && !await dualGuideAsk()) return;
   if (!quiet && cuts.length && !await ask('重新分析順剪', '會用新的分析結果取代目前的順剪清單（你勾選、取消的設定會不見）。', '重新分析')) return;
   if (!quiet) setTab('cut');
   $('cutRun').disabled = true; $('cutProg').hidden = false; $('cutBar').style.width = '0'; $('cutMsg').textContent = '準備中…';
@@ -1446,8 +1504,8 @@ $('fileB').onchange = async e => {
 $('reSync').onclick = () => syncB();
 $('rmB').onclick = () => { if (view === 'B') showCam('A'); mediaB = null; mainCam = 'A'; camsUi(); store(); toast('已移除 B 機'); };
 $('viewA').onclick = () => showCam('A'); $('viewB').onclick = () => showCam('B');
-$('mainA').onclick = () => { mainCam = 'A'; camsUi(); store(); toast('主要聲音：A 機（產生字幕和輸出影片都用它）'); };
-$('mainB').onclick = () => { mainCam = 'B'; camsUi(); store(); toast('主要聲音：B 機（產生字幕和輸出影片都用它）'); };
+$('mainA').onclick = () => { mediaB.manual = true; mainCam = 'A'; camsUi(); store(); toast('主要聲音：A 機（產生字幕和輸出影片都用它）'); };
+$('mainB').onclick = () => { mediaB.manual = true; mainCam = 'B'; camsUi(); store(); toast('主要聲音：B 機（產生字幕和輸出影片都用它）'); };
 $('mainS').onclick = () => smartB();
 const nudge = d => { if (!mediaB) return; const t = now(); mediaB.off = Math.round((mediaB.off + d) * 100) / 100; mediaB.ok = true; smartStale(); camsUi(); store(); seek(t); };
 $('offM').onclick = () => nudge(-0.1); $('offP').onclick = () => nudge(0.1);
@@ -1461,10 +1519,13 @@ $('exportBtn').onclick = () => {
   for (const id of ['oVid', 'oClean']) { $(id).disabled = !canVid; if (!canVid) $(id).checked = false; $(id + 'Box').classList.toggle('off', !canVid); }
   $('oVidTip').textContent = canVid ? '把字幕直接燒進畫面，任何播放器都看得到。影片越長，輸出越久。' : (studio ? '要先選擇影片才能輸出影片。' : '網頁版不能輸出影片，請用本機的「字幕工作室」。');
   const two = canVid && !!mediaB, st = cutStats();
-  $('oCutBox').hidden = !(canVid && st.n);
-  $('oCutT').textContent = `輸出順剪版（剪掉 ${st.n} 處、少 ${st.sec.toFixed(1)} 秒）`;
+  $('oCutBox').hidden = !(canVid && (st.n || two));
+  $('oCutNote').textContent = st.n ? '照「順剪」清單剪掉勾選的片段，字幕時間會自動對好。不勾就輸出沒剪的原版。' : '兩台剪成一支，照下面選的方式切畫面。不勾就 A、B 各輸出一支。';
+  if (two && mediaB.follow) $('oFollow').value = mediaB.follow;
+  if (two) $('oClean').checked = true;
+  $('oCutT').textContent = st.n ? `輸出順剪版（剪掉 ${st.n} 處、少 ${st.sec.toFixed(1)} 秒）` : '輸出雙機成片（兩台剪成一支）';
   $('oFollowBox').hidden = !two;
-  $('oCams').hidden = !two || (st.n && $('oCut').checked);
+  $('oCams').hidden = !two || $('oCut').checked;
   $('oCut').onchange = () => { $('oCams').hidden = !two || $('oCut').checked; };
   if (two) { $('oNameA').textContent = media.name; $('oNameB').textContent = mediaB.name; $('oAudio').options[0].textContent = `都用主要聲音（${mainCam === 'S' ? '✨ 智能' : mainCam + ' 機'}）`; }
   const left = chk.filter(c => c.kind !== '標點').length;
@@ -1511,13 +1572,13 @@ async function exportCut(wantSrt, wantVid, wantClean) {
   $('expMsg').textContent = '準備中…';
   const shots = shotList(mode);
   const job = await api('/api/cut-export', { project: media.id, shots, a: media.id, b: mediaB?.id || null, offB: mediaB?.off || 0,
-    audio: { id: mainId(), off: offOf(mainCam) }, srt: writeSrtCut(), want: { srt: wantSrt, video: wantVid, clean: wantClean },
+    audio: { id: mainId(), off: offOf(mainCam) }, srt: writeSrtCut(), tag: cutStats().n ? '順剪' : '雙機', want: { srt: wantSrt, video: wantVid, clean: wantClean },
     size: $('fSize').value, margin: +$('fMargin').value });
   const j = job.id ? await poll(job.id, 'expBar', 'expMsg') : { state: 'error', msg: job.error };
   $('expGo').disabled = false;
   if (j.state !== 'done') { $('expMsg').textContent = j.msg; return; }
   $('expBar').style.width = '100%'; exported = true; steps(); sendLearn();
-  $('expMsg').textContent = `完成！順剪版長度 ${fmt(j.result.length)}，共 ${j.result.shots} 個鏡頭。檔案放在：${j.result.folder}`;
+  $('expMsg').textContent = `完成！成片長度 ${fmt(j.result.length)}，共 ${j.result.shots} 個鏡頭。檔案放在：${j.result.folder}`;
   const d = $('expDone'); d.innerHTML = ''; d.hidden = false;
   const kinds = { srt: '下載順剪字幕檔', video: '下載順剪含字幕影片', clean: '下載順剪沒字幕影片' };
   for (const f of j.result.files) { const a = document.createElement('a'); a.href = f.url; a.textContent = kinds[f.kind]; a.style.color = '#c4b5fd'; a.download = ''; d.appendChild(a); }
