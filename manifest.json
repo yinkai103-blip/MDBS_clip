@@ -1,7 +1,7 @@
 {
- "version": "2026.12.23.25",
+ "version": "2026.12.28.1",
  "notes": [
-  "順剪可標出投廣風險段落；數字寫法規則補上連著講的劑量、期別、月份、年份"
+  "播放列加「前進 2 秒」按鈕"
  ],
  "requirements": [
   "faster-whisper",
@@ -27,7 +27,7 @@
   "tools/rules_lint.py": "f41e3a4bf2d1d26dc6c466eeb537e464b22e33b11d54c69ca2c9a7e1ef3fa6af",
   "tools/studio.py": "c099d8d7f743fb750755f8570fa0e87de68b3e9867ed5654955ddb49319f469f",
   "tools/updater.py": "96669448386128b6342f66e697cb09b1f20d5c31ece80ca4910302dce2ff32fb",
-  "tools/subtitle_editor.html": "ee227dcad05c2f6dff5b683c76bf00b6b68d7a72ef85fb47c7305b4a44119b1d",
+  "tools/subtitle_editor.html": "3a0f62069c3ce074f38809d077dc5dd7e4053bdc98f83f158ba16f4fa970a8af",
   "data/asr_fixes.csv": "2ec572da19f70ab49b2965275b6d3ec4361c19a9b6cd036cfbf7950eb4bb1b1a",
   "data/glossary.csv": "94d358aa4e47ef6a5cdbb67135a4e754b5903b83eebce695fccd915388743a98",
   "data/programs.csv": "59105dad25170a51ec200fad5d6106c4c32e77cc1e1ebc0b9cad3a93538bd341",

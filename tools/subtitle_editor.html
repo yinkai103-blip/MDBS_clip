@@ -372,6 +372,7 @@ dialog h3{margin:0 0 4px;font-size:19px}
   <div id="transport">
    <button id="play" class="pri" title="空白鍵"><svg class="i"><use href="#i-play"/></svg><span>播放</span></button>
    <button id="back" title="倒退 2 秒"><svg class="i"><use href="#i-back"/></svg>倒退 2 秒</button>
+   <button id="fwd" title="前進 2 秒">前進 2 秒<svg class="i" style="transform:scaleX(-1)"><use href="#i-back"/></svg></button>
    <span id="clock" class="num">00:00.000</span><span id="durTxt" class="num"></span>
    <span class="sp">播放速度 <select id="rate" aria-label="播放速度"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option></select></span>
    <button id="listToggle" aria-expanded="true" title="收起後只看影片（快捷鍵 L）">收起字幕列表 ▸</button>
@@ -875,7 +876,7 @@ function shift(d) {
   subs.forEach(u => { u.s += d; u.e += d; }); all(); toast(`全部字幕一起往${d < 0 ? '前' : '後'}移了 ${Math.abs(d).toFixed(1)} 秒，按 Ctrl+Z 可以還原`);
 }
 $('setS').onclick = setS; $('setE').onclick = setE; $('fill').onclick = fill;
-$('play').onclick = toggle; $('back').onclick = () => seek(now() - 2);
+$('play').onclick = toggle; $('back').onclick = () => seek(now() - 2); $('fwd').onclick = () => seek(now() + 2);
 let shiftOk = false;
 document.querySelectorAll('[data-sh]').forEach(b => b.onclick = async () => {
   $('morePop').hidden = true;
